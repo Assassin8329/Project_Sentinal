@@ -170,7 +170,7 @@ class OfflineReasoner:
             candidates = [Candidate("restart", root, "Restart; lowest-risk first response.")]
         if len(ev["affected"]) > 1:
             others = [s for s in ev["affected"] if s != root]
-            summary += f" {', '.join(others)} are affected downstream because they depend on {root}."
+            summary += f" {', '.join(others)} {'is' if len(others) == 1 else 'are'} affected downstream because {'it depends' if len(others) == 1 else 'they depend'} on {root}."
         # Knowledge base: promote an action that worked for this failure before.
         for past in history or []:
             for c in candidates:

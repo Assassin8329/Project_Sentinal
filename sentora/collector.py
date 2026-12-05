@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 from dataclasses import dataclass, asdict
 
@@ -52,7 +53,8 @@ class Collector:
         self.history: dict[str, deque[Sample]] = {n: deque(maxlen=history) for n in SERVICES}
         self._last_counts: dict[str, tuple[float, float]] = {}
         self._lock = threading.Lock()
-        self._client = httpx.Client(timeout=3.0)
+        self._client = httpx.Client(timeout=2.0)
+        self._pool = ThreadPoolExecutor(max_workers=len(SERVICES))
 
     def poll_service(self, name: str) -> Sample:
         spec = SERVICES[name]
@@ -70,6 +72,12 @@ class Collector:
         except httpx.HTTPError:
             up = False
         mem = cpu = err_rate = 0.0
+        if not up:  # no point probing metrics on a dead service
+            self._last_counts.pop(name, None)
+            sample = Sample(name, now, False, False, latency, 0.0, 0.0, 0.0)
+            with self._lock:
+                self.history[name].append(sample)
+            return sample
         try:
             m = _parse(self._client.get(spec.url + "/metrics").text)
             mem = m.get("process_memory_mb", 0.0)
@@ -89,7 +97,8 @@ class Collector:
         return sample
 
     def poll_all(self) -> dict[str, Sample]:
-        return {name: self.poll_service(name) for name in SERVICES}
+        names = list(SERVICES)
+        return dict(zip(names, self._pool.map(self.poll_service, names)))
 
     def recent(self, name: str, n: int = 30) -> list[Sample]:
         with self._lock:
