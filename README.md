@@ -23,6 +23,14 @@ Detect -> Investigate -> Diagnose -> Plan -> Approve -> Recover -> Verify -> Lea
 | Verify | Post-fix health checks; failed fixes can trigger an alternative strategy |
 | Remember | Incident history that informs future diagnoses |
 
+## About the data
+
+Nothing on the dashboard is hard-coded sample data. The demo services (gateway, api, db) are real
+processes; latency, errors, CPU, memory and request rate are measured from them. The workload is
+simulated: a load generator sends traffic with a daily wave, random jitter and occasional bursts, and
+failures are injected on purpose from the Failure Lab. Recovery acts only on these demo services.
+Detection, diagnosis, approvals and the audit trail all run on those live measurements.
+
 ## Safety model
 
 - Recovery runs only against the demo environment owned by this project.
