@@ -25,7 +25,7 @@ export default function Overview({ data, onNavigate, onOpenIncident }) {
       <SummaryCard label="Open incidents" value={overview.openIncidents} detail={overview.openIncidents ? 'Being handled' : 'None right now'} tone="red" />
     </div>
     <Panel title="Service dependency map" subtitle="Request flow, coloured by live health. A failure propagates left from its root cause.">
-      <div className="depmap-wrap"><DependencyMap nodes={topology.nodes} services={services} /></div>
+      <div className="depmap-wrap"><DependencyMap nodes={topology.nodes} services={services} incidents={incidents} onOpenIncident={onOpenIncident} /></div>
     </Panel>
     <Panel title="Key signals" subtitle="Average across services, latest samples" action={<button className="text-button" onClick={() => onNavigate('monitoring')}>Open monitoring <Icon name="arrow" size={14} /></button>}>
       <div className="metric-grid">{overview.metrics.map((m) => <MetricCard key={m.name} metric={m} />)}</div>

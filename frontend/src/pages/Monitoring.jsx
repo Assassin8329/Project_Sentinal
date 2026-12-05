@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { LineChart } from '../components/Charts.jsx'
 import { Badge, Panel, SectionHeading } from '../components/Primitives.jsx'
 import { ServiceTable } from './shared.jsx'
@@ -15,15 +16,27 @@ const smooth = (pts, n = 6) => pts.map((p, i) => { const w = pts.slice(Math.max(
 
 export default function Monitoring({ data }) {
   const { history, services } = data
-  const names = Object.keys(history.series)
-  const bands = history.incidents.map((i) => ({ id: i.id, start: i.start, end: i.end, severity: i.severity }))
+  const allNames = Object.keys(history.series)
+  const [range, setRange] = useState(90)
+  const [hidden, setHidden] = useState([])
+  const [frozen, setFrozen] = useState(null)
+  const src = frozen || history
+  const names = allNames.filter((n) => !hidden.includes(n))
+  const toggle = (n) => setHidden((h) => (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]))
+  const secs = (n) => { const t = n * history.intervalSeconds; return t >= 60 ? `${Math.round(t / 60)} min` : `${t} s` }
+  const bands = src.incidents.map((i) => ({ id: i.id, start: i.start, end: i.end, severity: i.severity }))
   const responding = services.filter((s) => s.seen !== 'no response').length
   return <>
     <SectionHeading eyebrow="OBSERVABILITY / LIVE SIGNALS" title="Monitoring" description="Live time series per service. Shaded bands mark incidents; dashed lines are alert reference levels."
       action={<span className="refresh-indicator"><span className="status-live" />Live · {history.intervalSeconds}s samples</span>} />
-    <div className="chart-grid-2">{CHARTS.map((c) => <Panel key={c.key} title={c.title} subtitle={c.key === 'rps' ? 'Last ~90 samples, 6-sample moving average' : 'Last ~90 samples'}>
+    <div className="chart-toolbar" role="toolbar" aria-label="Chart controls">
+      <div className="chip-group" role="group" aria-label="Time range">{[30, 60, 90].map((n) => <button key={n} className={`chip ${range === n ? 'chip-on' : ''}`} aria-pressed={range === n} onClick={() => setRange(n)}>Last {secs(n)}</button>)}</div>
+      <div className="chip-group" role="group" aria-label="Services">{allNames.map((n) => <button key={n} className={`chip ${hidden.includes(n) ? '' : 'chip-on'}`} aria-pressed={!hidden.includes(n)} onClick={() => toggle(n)}><i style={{ background: COLORS[n] || '#64717e' }} />{n}</button>)}</div>
+      <button className="chip" onClick={() => setFrozen(frozen ? null : history)}>{frozen ? 'Resume live' : 'Freeze charts'}</button>
+    </div>
+    <div className="chart-grid-2">{CHARTS.map((c) => <Panel key={c.key} title={c.title} subtitle={c.key === 'rps' ? `Last ${secs(range)}, 6-sample moving average` : `Last ${secs(range)}`}>
       <LineChart title={c.title} unit={c.unit} threshold={c.threshold} bands={bands}
-        series={names.map((n) => ({ key: n, label: n, color: COLORS[n] || '#64717e', points: (c.key === 'rps' ? smooth : (x) => x)(history.series[n].map((p) => ({ t: p.t, v: p[c.key] }))) }))} />
+        series={names.map((n) => ({ key: n, label: n, color: COLORS[n] || '#64717e', points: (c.key === 'rps' ? smooth : (x) => x)(src.series[n].slice(-range).map((p) => ({ t: p.t, v: p[c.key] }))) }))} />
     </Panel>)}</div>
     <Panel title="Service health" subtitle="Resource use, request performance and error rate"><ServiceTable services={services} /></Panel>
     <Panel title="Collection status" subtitle="Signal coverage for the monitored environment" className="spaced-panel">
