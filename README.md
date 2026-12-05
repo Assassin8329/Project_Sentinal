@@ -77,7 +77,7 @@ docs/           architecture, AI, demo and deployment notes
 
 ## Team
 
-- Rakesh P     [@RakeshP-ai](https://github.com/RakeshP-ai))
+- Rakesh P     [@RakeshP-ai](https://github.com/RakeshP-ai)
 - Shricharan S [@Assassin8329](https://github.com/Assassin8329)
 - Subish M     [@subish011](https://github.com/subish011)
 - Prem S       [@prem3430](https://github.com/prem3430)
