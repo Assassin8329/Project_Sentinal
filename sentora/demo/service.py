@@ -70,7 +70,8 @@ async def _leak_task() -> None:
     while True:
         await asyncio.sleep(0.5)
         if "memory_leak" in faults:
-            _leak.append(bytearray(int(faults["memory_leak"] * 1024 * 1024)))
+            if len(_leak) < 80:  # hard cap keeps the demo safe on any machine
+                _leak.append(bytearray(int(faults["memory_leak"] * 1024 * 1024)))
 
 
 @app.on_event("startup")
@@ -149,7 +150,7 @@ async def inject(fault: Fault) -> dict:
     if fault.type not in {"latency", "errors", "memory_leak", "cpu_spike", "crash"}:
         raise HTTPException(400, "unknown fault type")
     faults[fault.type] = fault.value
-    log.warning("fault injected: %s=%s", fault.type, fault.value)
+    log.debug("fault injected: %s=%s", fault.type, fault.value)
     return {"active": faults}
 
 
@@ -157,5 +158,5 @@ async def inject(fault: Fault) -> dict:
 async def clear() -> dict:
     faults.clear()
     _leak.clear()
-    log.info("faults cleared")
+    log.debug("faults cleared")
     return {"active": faults}
