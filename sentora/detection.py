@@ -15,7 +15,7 @@ import numpy as np
 from ai_engine.anomaly_detection import AnomalyDetector
 from sentora.collector import FEATURES, Sample
 
-MIN_STD = {"latency_ms": 15.0, "error_rate": 0.03, "memory_mb": 8.0, "cpu_pct": 10.0}
+MIN_STD = {"latency_ms": 15.0, "error_rate": 0.03, "memory_mb": 8.0, "cpu_pct": 10.0, "rps": 1.0}
 Z_LIMIT = 4.0
 
 
@@ -49,6 +49,7 @@ class ServiceDetector:
         data = np.array([s.vector() for s in good], dtype=float)
         self.mean = data.mean(axis=0)
         floor = np.array([MIN_STD[f] for f in FEATURES])
+        floor[FEATURES.index("rps")] = max(1.0, 0.5 * self.mean[FEATURES.index("rps")])  # traffic varies in relative terms
         self.std = np.maximum(data.std(axis=0), floor)
         self.model = AnomalyDetector(contamination=0.02).fit(data)
         self._streak = 0
@@ -68,10 +69,12 @@ class ServiceDetector:
             return None
         z = self.z_scores(s)
         hot = {k: v for k, v in z.items() if v >= Z_LIMIT}
+        # A traffic surge on its own is not an incident; it only explains an impact that is also present.
+        impact = {k: v for k, v in hot.items() if k != "rps"}
         result = self.model.predict(s.vector())
         failing = not s.ready
-        multivariate = result.is_anomaly and max(z.values()) >= 2.5
-        if hot or multivariate or failing:
+        multivariate = result.is_anomaly and max(v for k, v in z.items() if k != "rps") >= 2.5
+        if impact or multivariate or failing:
             self._streak += 1
         else:
             self._streak = 0

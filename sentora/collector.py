@@ -13,7 +13,7 @@ from prometheus_client.parser import text_string_to_metric_families
 
 from sentora.topology import SERVICES
 
-FEATURES = ("latency_ms", "error_rate", "memory_mb", "cpu_pct")
+FEATURES = ("latency_ms", "error_rate", "memory_mb", "cpu_pct", "rps")
 
 
 @dataclass
@@ -26,6 +26,7 @@ class Sample:
     error_rate: float
     memory_mb: float
     cpu_pct: float
+    rps: float = 0.0
 
     def vector(self) -> list[float]:
         return [getattr(self, f) for f in FEATURES]
@@ -51,7 +52,7 @@ class Collector:
 
     def __init__(self, history: int = 600) -> None:
         self.history: dict[str, deque[Sample]] = {n: deque(maxlen=history) for n in SERVICES}
-        self._last_counts: dict[str, tuple[float, float]] = {}
+        self._last_counts: dict[str, tuple[float, float, float]] = {}
         self._lock = threading.Lock()
         self._client = httpx.Client(timeout=2.0)
         self._pool = ThreadPoolExecutor(max_workers=len(SERVICES))
@@ -71,10 +72,10 @@ class Collector:
                 ready = False
         except httpx.HTTPError:
             up = False
-        mem = cpu = err_rate = 0.0
+        mem = cpu = err_rate = rps = 0.0
         if not up:  # no point probing metrics on a dead service
             self._last_counts.pop(name, None)
-            sample = Sample(name, now, False, False, latency, 0.0, 0.0, 0.0)
+            sample = Sample(name, now, False, False, latency, 0.0, 0.0, 0.0, 0.0)
             with self._lock:
                 self.history[name].append(sample)
             return sample
@@ -82,16 +83,18 @@ class Collector:
             m = _parse(self._client.get(spec.url + "/metrics").text)
             mem = m.get("process_memory_mb", 0.0)
             cpu = m.get("process_cpu_percent", 0.0)
-            prev_ok, prev_err = self._last_counts.get(name, (m["ok"], m["err"]))
+            prev_ok, prev_err, prev_t = self._last_counts.get(name, (m["ok"], m["err"], now))
             d_ok, d_err = m["ok"] - prev_ok, m["err"] - prev_err
             if d_ok < 0 or d_err < 0:  # process restarted, counters reset
                 d_ok, d_err = m["ok"], m["err"]
             total = d_ok + d_err
             err_rate = d_err / total if total else 0.0
-            self._last_counts[name] = (m["ok"], m["err"])
+            elapsed = now - prev_t
+            rps = total / elapsed if elapsed > 0.2 else 0.0
+            self._last_counts[name] = (m["ok"], m["err"], now)
         except httpx.HTTPError:
             self._last_counts.pop(name, None)
-        sample = Sample(name, now, up, ready, latency, err_rate, mem, cpu)
+        sample = Sample(name, now, up, ready, latency, err_rate, mem, cpu, rps)
         with self._lock:
             self.history[name].append(sample)
         return sample
@@ -110,26 +113,40 @@ class Collector:
 
 
 class LoadGenerator:
-    """Sends steady traffic to the gateway so request metrics are meaningful."""
+    """Sends steady traffic to the gateway. The rate can be raised to simulate a demand surge."""
 
     def __init__(self, url: str = "http://127.0.0.1:8100/work", rps: float = 5) -> None:
-        self.url, self.interval = url, 1.0 / rps
+        self.url, self.rps = url, rps
         self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
+        self._threads: list[threading.Thread] = []
+        self._epoch = 0
+        self._lock = threading.Lock()
 
     def start(self) -> None:
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, daemon=True)
-        self._thread.start()
+        self.set_rps(self.rps)
 
-    def _run(self) -> None:
-        with httpx.Client(timeout=3.0) as client:
-            while not self._stop.is_set():
+    def set_rps(self, rps: float) -> None:
+        """Change the request rate; old workers retire and a new set takes over."""
+        with self._lock:
+            self.rps = max(0.5, float(rps))
+            self._epoch += 1
+            workers = max(1, int(self.rps / 4 + 0.999))
+            for _ in range(workers):
+                t = threading.Thread(target=self._run, args=(self._epoch, workers), daemon=True)
+                t.start()
+                self._threads.append(t)
+
+    def _run(self, epoch: int, workers: int) -> None:
+        interval = workers / self.rps  # each worker sends rps/workers requests per second
+        with httpx.Client(timeout=5.0) as client:
+            while not self._stop.is_set() and epoch == self._epoch:
+                started = time.time()
                 try:
                     client.get(self.url)
                 except httpx.HTTPError:
                     pass
-                time.sleep(self.interval)
+                time.sleep(max(0.0, interval - (time.time() - started)))
 
     def stop(self) -> None:
         self._stop.set()

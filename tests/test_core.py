@@ -12,8 +12,8 @@ from sentora.store import Store
 from sentora.topology import dependencies_of, dependents_of
 
 
-def sample(svc="api", up=True, ready=True, lat=3.0, err=0.0, mem=65.0, cpu=2.0):
-    return Sample(svc, time.time(), up, ready, lat, err, mem, cpu)
+def sample(svc="api", up=True, ready=True, lat=3.0, err=0.0, mem=65.0, cpu=2.0, rps=5.0):
+    return Sample(svc, time.time(), up, ready, lat, err, mem, cpu, rps)
 
 
 def trained_detector():
@@ -30,6 +30,9 @@ class FakeBackend:
     def set_version(self, n, v): self.versions[n] = v; self.calls.append(("set_version", n, v))
     def version(self, n): return self.versions[n]
     def is_running(self, n): return True
+    caps = {"api": 60.0, "db": 20.0, "gateway": 60.0}
+    def capacity(self, n): return self.caps[n]
+    def set_capacity(self, n, r): self.caps[n] = r; self.calls.append(("set_capacity", n, r))
 
 
 # -- topology ---------------------------------------------------------------
@@ -275,3 +278,36 @@ def test_report_contains_diagnosis_actions_and_timeline():
            "requested_by": "Sentora agent", "approved_by": "Rakesh", "state": "Verified"}
     text = incident_report(inc, [{"ts": 11.0, "text": "Detected", "detail": ""}], [act])
     assert "INC-9" in text and "Roll back api" in text and "Rakesh" in text and "Detected" in text and "21 s" in text
+
+
+# -- traffic surge / scale-out ------------------------------------------------
+def test_traffic_alone_never_alerts():
+    d = trained_detector()
+    assert all(d.evaluate(sample(lat=4, rps=60)) is None for _ in range(10))
+
+
+def test_scale_action_doubles_capacity_and_is_undoable():
+    from sentora.remediation import Remediator
+    from sentora.store import Store
+    b, store = FakeBackend(), Store(":memory:")
+    b.caps = dict(b.caps)
+    r = Remediator(b, store)
+    inc = store.create_incident("t", "db", "Medium", ["db"], "sig")
+    a = r.propose(inc, "scale", "db", "surge")
+    assert a["risk"] == "Medium" and a["state"] == "Awaiting approval"
+    r.decide(a["id"], "Rakesh", True)
+    r.execute(a["id"])
+    assert b.caps["db"] == 40.0 and ("restart", "db") not in b.calls
+    r.undo(a["id"])
+    assert b.caps["db"] == 20.0
+
+
+def test_offline_rules_choose_scale_for_surge():
+    from sentora.rca import OfflineReasoner
+    ev = {"affected": ["db"], "anomalies": [], "dependency_graph": {}, "services": {"db": {
+        "version": "v1", "stable_version": "v1", "running": True, "up": True,
+        "latency_ms": {"start": 5, "now": 400}, "error_rate": {"start": 0, "now": 0},
+        "memory_mb": {"start": 60, "now": 62}, "cpu_pct": {"start": 5, "now": 20},
+        "rps": {"start": 5, "now": 30}, "capacity_rps": 20.0, "recent_logs": ["request queue saturated"]}}}
+    d = OfflineReasoner().diagnose(ev)
+    assert d.category == "traffic_surge" and d.candidates[0].kind == "scale"

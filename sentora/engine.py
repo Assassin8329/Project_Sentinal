@@ -14,6 +14,8 @@ from sentora.runtime.backend import Backend
 from sentora.store import Store
 from sentora.topology import SERVICES
 
+BASE_RPS = 5.0
+
 SETTLE_TICKS = 2       # let correlated alerts arrive before investigating
 VERIFY_HEALTHY = 5     # consecutive healthy ticks needed to call a fix verified
 VERIFY_TIMEOUT = 25    # ticks before declaring a fix unsuccessful
@@ -179,7 +181,7 @@ class Engine:
         if not s or not s.up or not s.ready:
             return False
         z = self.detectors[name].z_scores(s)
-        return max(z.values()) < Z_LIMIT
+        return max(v for k, v in z.items() if k != "rps") < Z_LIMIT  # demand alone is not unhealthy
 
     def _verify(self, inc: dict, ctx: dict) -> None:
         ctx["verify"] += 1
@@ -215,6 +217,9 @@ class Engine:
             for det in self.detectors.values():
                 det.reset()
             self.collector._last_counts.clear()
+            for name in SERVICES:
+                self.backend.set_capacity(name, SERVICES[name].capacity_rps)
+            self.load.set_rps(BASE_RPS)
             for inc in self.store.list_incidents(only_open=True):
                 self.store.update_incident(inc["id"], status="Resolved", closed=time.time())
                 self.store.add_event(inc["id"], "Closed by environment reset", "Demo environment was reset.")

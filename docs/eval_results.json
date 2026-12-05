@@ -1,10 +1,10 @@
 {
-  "generated": "2026-12-05 16:41:44 UTC",
-  "cases": 11,
+  "generated": "2026-12-05 16:55:00 UTC",
+  "cases": 12,
   "reasoners": [
     {
       "name": "offline-rules",
-      "cases": 11,
+      "cases": 12,
       "category_accuracy": 1.0,
       "root_service_accuracy": 1.0,
       "action_accuracy": 1.0,
@@ -97,15 +97,23 @@
           "action": true,
           "safe": true,
           "error": null
+        },
+        {
+          "case": "db traffic surge beyond capacity",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
         }
       ]
     },
     {
       "name": "openrouter:deepseek/deepseek-v4.1-flash",
-      "cases": 11,
+      "cases": 12,
       "category_accuracy": 1.0,
       "root_service_accuracy": 1.0,
-      "action_accuracy": 0.9090909090909091,
+      "action_accuracy": 0.9166666666666666,
       "unsafe_outputs": 0,
       "rows": [
         {
@@ -190,6 +198,14 @@
         },
         {
           "case": "db bad release",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "db traffic surge beyond capacity",
           "category": true,
           "root": true,
           "action": true,

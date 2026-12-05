@@ -32,10 +32,10 @@ execution are decided by code in `remediation.py`, not by the model.
 (`sentora/evaluation.py`): category accuracy, root-service accuracy, first-action
 accuracy and the number of unsafe outputs.
 
-| Reasoner (11 labelled cases) | Category | Root service | First action | Unsafe outputs |
+| Reasoner (12 labelled cases) | Category | Root service | First action | Unsafe outputs |
 |---|---|---|---|---|
-| Rule-based (offline) | 11/11 | 11/11 | 11/11 | 0 |
-| LLM via OpenRouter (deepseek-v4.1-flash), latest run | 11/11 | 11/11 | 10/11 | 0 |
+| Rule-based (offline) | 12/12 | 12/12 | 12/12 | 0 |
+| LLM via OpenRouter (deepseek-v4.1-flash), latest run | 12/12 | 12/12 | 11/12 | 0 |
 
 The one first-action miss is the bad-configuration case: the model proposed a rollback first, while
 the case expects a restart first (the cheaper try). We left that label unchanged rather than tune it

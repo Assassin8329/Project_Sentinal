@@ -35,7 +35,7 @@ def main() -> int:
         print("Learning baseline...")
         while engine.learning:
             time.sleep(0.5)
-        print(inject(args.scenario, args.service, backend))
+        print(inject(args.scenario, args.service, backend, engine.load))
         t0, approved = time.time(), set()
         while time.time() - t0 < args.timeout:
             time.sleep(0.5)

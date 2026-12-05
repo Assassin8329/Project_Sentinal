@@ -22,7 +22,9 @@ AUTO_APPROVER = "policy: auto-approved (low risk)"
 BREAKER_LIMIT = 3
 BREAKER_WINDOW_S = 600
 
-ALLOWED = {"restart", "rollback"}
+ALLOWED = {"restart", "rollback", "scale"}
+SCALE_FACTOR = 2.0
+MAX_CAPACITY_FACTOR = 4.0  # never scale beyond 4x the baseline capacity
 # Stateful services carry more risk when disturbed.
 STATEFUL = {"db"}
 
@@ -30,13 +32,13 @@ STATEFUL = {"db"}
 def risk_of(kind: str, service: str) -> str:
     if kind == "rollback":
         return "Medium"
-    if kind == "restart":
+    if kind in ("restart", "scale"):
         return "Medium" if service in STATEFUL else "Low"
     return "High"
 
 
 def label(kind: str, service: str) -> str:
-    return {"restart": f"Restart {service}", "rollback": f"Roll back {service} to stable release"}.get(
+    return {"restart": f"Restart {service}", "scale": f"Scale out {service} (2x capacity)", "rollback": f"Roll back {service} to stable release"}.get(
         kind, f"{kind} {service}")
 
 
@@ -111,20 +113,32 @@ class Remediator:
                                  f"Too many recovery attempts on {action['service']} recently.")
             raise PolicyError("circuit breaker open")
         svc = action["service"]
-        before = {"version": self.backend.version(svc), "running": self.backend.is_running(svc)}
+        before = {"version": self.backend.version(svc), "running": self.backend.is_running(svc),
+                  "capacity": self.backend.capacity(svc)}
+        if action["kind"] == "scale" and before["capacity"] * SCALE_FACTOR > SERVICES[svc].capacity_rps * MAX_CAPACITY_FACTOR:
+            self.store.update_action(action_id, state="Blocked", result={"error": "capacity ceiling reached"})
+            self.store.add_event(action["incident_id"], "Scale-out blocked by policy",
+                                 f"{svc} is already at the {MAX_CAPACITY_FACTOR:g}x capacity ceiling.")
+            raise PolicyError("capacity ceiling reached")
         self.store.update_action(action_id, state="Executing", result={"before": before})
         try:
-            if action["kind"] == "rollback":
-                self.backend.set_version(svc, SERVICES[svc].stable_version)
-            self.backend.restart(svc)
+            if action["kind"] == "scale":
+                self.backend.set_capacity(svc, before["capacity"] * SCALE_FACTOR)
+            else:
+                if action["kind"] == "rollback":
+                    self.backend.set_version(svc, SERVICES[svc].stable_version)
+                self.backend.restart(svc)
         except Exception as exc:  # noqa: BLE001
             self.store.update_action(action_id, state="Failed", result={"before": before, "error": str(exc)})
             self.store.add_event(action["incident_id"], f"Execution failed: {action['params'].get('label')}", str(exc))
             raise
-        after = {"version": self.backend.version(svc), "running": self.backend.is_running(svc)}
+        after = {"version": self.backend.version(svc), "running": self.backend.is_running(svc),
+                 "capacity": self.backend.capacity(svc)}
         self.store.update_action(action_id, state="Verifying", result={"before": before, "after": after})
         self.store.add_event(action["incident_id"], f"Executed: {action['params'].get('label')}",
-                             f"Version {before['version']} -> {after['version']}. Verifying health.")
+                             (f"Capacity {before['capacity']:g} -> {after['capacity']:g} rps. Verifying health."
+                              if action["kind"] == "scale" else
+                              f"Version {before['version']} -> {after['version']}. Verifying health."))
         return self.store.get_action(action_id)
 
     def undo(self, action_id: str) -> None:
@@ -132,6 +146,11 @@ class Remediator:
         action = self.store.get_action(action_id)
         before = (action.get("result") or {}).get("before")
         if before and action["service"] in SERVICES:
+            if action["kind"] == "scale":
+                self.backend.set_capacity(action["service"], before["capacity"])
+                self.store.add_event(action["incident_id"], f"Undid: {action['params'].get('label')}",
+                                     f"Restored capacity {before['capacity']:g} rps.")
+                return
             self.backend.set_version(action["service"], before["version"])
             self.backend.restart(action["service"])
             self.store.add_event(action["incident_id"], f"Undid: {action['params'].get('label')}",

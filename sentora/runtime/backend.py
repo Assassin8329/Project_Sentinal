@@ -30,6 +30,8 @@ class Backend(Protocol):
     def set_version(self, name: str, version: str) -> None: ...
     def version(self, name: str) -> str: ...
     def is_running(self, name: str) -> bool: ...
+    def capacity(self, name: str) -> float: ...
+    def set_capacity(self, name: str, rps: float) -> None: ...
     def logs(self, name: str, lines: int = 50) -> list[str]: ...
 
 
@@ -41,6 +43,7 @@ class ProcessBackend:
         self._logs_started: set[str] = set()
         self._persistent: dict[str, str] = {}
         self._versions: dict[str, str] = {n: s.stable_version for n, s in SERVICES.items()}
+        self._capacity: dict[str, float] = {n: s.capacity_rps for n, s in SERVICES.items()}
 
     def _spec(self, name: str) -> ServiceSpec:
         if name not in SERVICES:
@@ -62,6 +65,7 @@ class ProcessBackend:
             "DEPENDS_ON": deps,
             "PYTHONUNBUFFERED": "1",
             "PERSISTENT_FAULTS": self._persistent.get(name, ""),
+            "CAPACITY_RPS": str(self._capacity[name]),
         }
         # First start in this run truncates stale logs from earlier runs; restarts keep appending.
         out = open(self._log_path(name), "ab" if name in self._logs_started else "wb")
@@ -106,6 +110,16 @@ class ProcessBackend:
         self._versions[name] = version
         if version == SERVICES[name].stable_version:  # reverting to the known-good release reverts its config
             self._persistent.pop(name, None)
+
+    def capacity(self, name: str) -> float:
+        return self._capacity[self._spec(name).name]
+
+    def set_capacity(self, name: str, rps: float) -> None:
+        """Scale out (or in) without restarting: the running instance is told its new capacity."""
+        self._spec(name)
+        self._capacity[name] = float(rps)
+        if self.is_running(name):
+            httpx.post(SERVICES[name].url + "/capacity", json={"rps": float(rps)}, timeout=3).raise_for_status()
 
     def version(self, name: str) -> str:
         return self._versions[self._spec(name).name]

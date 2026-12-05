@@ -12,11 +12,11 @@ from sentora.rca import ALLOWED_ACTIONS, Diagnosis
 from sentora.topology import SERVICES
 
 
-def _svc(version="v1", up=True, lat=(3, 3), err=(0.0, 0.0), mem=(65, 65), cpu=(2, 2), logs=()):
+def _svc(version="v1", up=True, lat=(3, 3), err=(0.0, 0.0), mem=(65, 65), cpu=(2, 2), logs=(), rps=(5, 5), cap=60.0):
     return {"version": version, "stable_version": "v1", "running": up, "up": up,
             "latency_ms": {"start": lat[0], "now": lat[1]}, "error_rate": {"start": err[0], "now": err[1]},
             "memory_mb": {"start": mem[0], "now": mem[1]}, "cpu_pct": {"start": cpu[0], "now": cpu[1]},
-            "depends_on": [], "recent_logs": list(logs)}
+            "rps": {"start": rps[0], "now": rps[1]}, "capacity_rps": cap, "depends_on": [], "recent_logs": list(logs)}
 
 
 def _ev(affected, services):
@@ -80,6 +80,11 @@ CASES = [
                                                   logs=["ERROR db release v2-bad loaded with known regression"]),
                                        "api": _svc(err=(0, 0.6)), "gateway": _svc(err=(0, 0.6))}),
          "bad_deploy", "db", "rollback"),
+    Case("db traffic surge beyond capacity",
+         _ev(["db", "api", "gateway"], {"db": _svc(lat=(3, 700), rps=(6, 33), cap=20.0,
+                                                  logs=["WARNING db request queue saturated: 33 rps against capacity 20 rps"]),
+                                       "api": _svc(lat=(3, 710)), "gateway": _svc(lat=(5, 720))}),
+         "traffic_surge", "db", "scale"),
 ]
 
 

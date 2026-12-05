@@ -9,6 +9,7 @@ demonstrated safely. A restart naturally clears in-process faults, and a
 from __future__ import annotations
 
 import asyncio
+import collections
 import logging
 import os
 import random
@@ -25,6 +26,7 @@ from fastapi.responses import Response
 NAME = os.environ.get("SERVICE_NAME", "service")
 VERSION = os.environ.get("SERVICE_VERSION", "v1")
 BAD_VERSIONS = {"v2-bad"}
+CAPACITY_RPS = float(os.environ.get("CAPACITY_RPS", "20"))  # requests/second this instance can serve
 LEAK_CAP_ITEMS = int(os.environ.get("SENTORA_LEAK_CAP_ITEMS", "80"))  # x4 MB; lower it on small hosts
 DEPENDENCIES = [d for d in os.environ.get("DEPENDS_ON", "").split(",") if d]  # name=url
 
@@ -43,11 +45,15 @@ LAT = Histogram(
 )
 MEM = Gauge("process_memory_mb", "Resident memory in MB", registry=registry)
 CPU = Gauge("process_cpu_percent", "Process CPU percent", registry=registry)
+CAP = Gauge("service_capacity_rps", "Configured capacity in requests per second", registry=registry)
+CAP.set(CAPACITY_RPS)
 INFO = Gauge("service_info", "Service version", ("version",), registry=registry)
 INFO.labels(VERSION).set(1)
 
 _proc = psutil.Process()
 _leak: list[bytearray] = []
+_recent: collections.deque = collections.deque()  # request timestamps, last second
+_last_sat_log = 0.0
 faults: dict[str, float] = {}
 
 # A misconfiguration baked into the deployment: it is re-applied on every start, so a plain
@@ -122,6 +128,17 @@ async def work() -> dict:
             while time.perf_counter() < end:
                 pass
             log.warning("cpu saturation detected, request took the slow path")
+        now_t = time.monotonic()
+        _recent.append(now_t)
+        while _recent and now_t - _recent[0] > 1.0:
+            _recent.popleft()
+        load = len(_recent)
+        if load > CAPACITY_RPS:  # demand above capacity: requests queue up and latency grows
+            global _last_sat_log
+            if now_t - _last_sat_log > 2.0:
+                _last_sat_log = now_t
+                log.warning("request queue saturated: %d rps against capacity %d rps", load, CAPACITY_RPS)
+            await asyncio.sleep(min(2.0, (load / CAPACITY_RPS - 1) * 0.25))
         mem = _proc.memory_info().rss / 1e6
         if "memory_leak" in eff and mem > 150:
             await asyncio.sleep(min(2.0, (mem - 150) / 150))
@@ -162,6 +179,21 @@ async def inject(fault: Fault) -> dict:
     faults[fault.type] = fault.value
     log.debug("fault injected: %s=%s", fault.type, fault.value)
     return {"active": faults}
+
+
+class Capacity(BaseModel):
+    rps: float
+
+
+@app.post("/capacity")
+async def set_capacity(body: Capacity) -> dict:
+    """Hot scale-out/in: change how many requests per second this instance can serve."""
+    global CAPACITY_RPS
+    if not 1 <= body.rps <= 1000:
+        raise HTTPException(400, "capacity must be between 1 and 1000 rps")
+    CAPACITY_RPS = body.rps
+    CAP.set(CAPACITY_RPS)
+    return {"capacity_rps": CAPACITY_RPS}
 
 
 @app.delete("/fault")

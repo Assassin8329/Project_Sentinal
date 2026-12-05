@@ -11,6 +11,7 @@ class ServiceSpec:
     port: int
     depends_on: tuple[str, ...] = ()
     stable_version: str = "v1"
+    capacity_rps: float = 60.0  # requests/second one instance can serve
 
     @property
     def url(self) -> str:
@@ -18,7 +19,7 @@ class ServiceSpec:
 
 
 SERVICES: dict[str, ServiceSpec] = {
-    "db": ServiceSpec("db", 8101),
+    "db": ServiceSpec("db", 8101, capacity_rps=20.0),
     "api": ServiceSpec("api", 8102, depends_on=("db",)),
     "gateway": ServiceSpec("gateway", 8100, depends_on=("api",)),
 }
