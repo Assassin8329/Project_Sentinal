@@ -50,6 +50,7 @@ _leak: list[bytearray] = []
 faults: dict[str, float] = {}
 
 app = FastAPI(title=f"demo-{NAME}")
+_client: httpx.AsyncClient | None = None
 
 
 class Fault(BaseModel):
@@ -74,6 +75,8 @@ async def _leak_task() -> None:
 
 @app.on_event("startup")
 async def _startup() -> None:
+    global _client
+    _client = httpx.AsyncClient(timeout=3, verify=False)
     asyncio.create_task(_leak_task())
     _proc.cpu_percent(None)
     log.info("started version=%s deps=%s", VERSION, DEPENDENCIES or "none")
@@ -118,16 +121,15 @@ async def work() -> dict:
             status = 500
             log.error("unhandled error processing request (version=%s)", VERSION)
             raise HTTPException(500, "internal error")
-        async with httpx.AsyncClient(timeout=3) as client:
-            for dep in DEPENDENCIES:
-                dep_name, url = dep.split("=", 1)
-                try:
-                    r = await client.get(url + "/work")
-                    r.raise_for_status()
-                except Exception as exc:  # noqa: BLE001
-                    status = 502
-                    log.error("dependency %s failed: %s", dep_name, type(exc).__name__)
-                    raise HTTPException(502, f"dependency {dep_name} unavailable") from exc
+        for dep in DEPENDENCIES:
+            dep_name, url = dep.split("=", 1)
+            try:
+                r = await _client.get(url + "/work")
+                r.raise_for_status()
+            except Exception as exc:  # noqa: BLE001
+                status = 502
+                log.error("dependency %s failed: %s", dep_name, type(exc).__name__)
+                raise HTTPException(502, f"dependency {dep_name} unavailable") from exc
         return {"service": NAME, "version": VERSION}
     finally:
         REQS.labels(str(status)).inc()
