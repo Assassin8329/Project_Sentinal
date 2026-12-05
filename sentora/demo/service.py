@@ -25,6 +25,7 @@ from fastapi.responses import Response
 NAME = os.environ.get("SERVICE_NAME", "service")
 VERSION = os.environ.get("SERVICE_VERSION", "v1")
 BAD_VERSIONS = {"v2-bad"}
+LEAK_CAP_ITEMS = int(os.environ.get("SENTORA_LEAK_CAP_ITEMS", "80"))  # x4 MB; lower it on small hosts
 DEPENDENCIES = [d for d in os.environ.get("DEPENDS_ON", "").split(",") if d]  # name=url
 
 logging.basicConfig(
@@ -76,7 +77,7 @@ async def _leak_task() -> None:
     while True:
         await asyncio.sleep(0.5)
         if "memory_leak" in faults:
-            if len(_leak) < 80:  # hard cap keeps the demo safe on any machine
+            if len(_leak) < LEAK_CAP_ITEMS:  # hard cap keeps the demo safe on small hosts
                 _leak.append(bytearray(int(faults["memory_leak"] * 1024 * 1024)))
 
 

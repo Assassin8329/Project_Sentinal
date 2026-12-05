@@ -3,35 +3,26 @@
 The whole system (API, engine, dashboard and the monitored demo services) ships as
 **one container** defined in `Dockerfile`. Nothing here needs a paid plan.
 
-## Option A: Hugging Face Spaces (recommended)
+## Render (free web service)
 
-Free, runs Docker, no credit card needed as far as we know (confirm at signup).
+Render's free tier runs Docker with no credit card (as of late 2026 per Render's docs; confirm at
+signup). Limits: 512 MB RAM, 0.1 CPU, sleeps after ~15 minutes idle (about a minute to wake), and
+the local disk is wiped on redeploy.
 
-1. Create a free account at huggingface.co and a **Space**: SDK = *Docker*, visibility = *Public*.
-2. Create an access token with **write** access (Settings > Access Tokens).
-3. In the Space, open *Settings > Variables and secrets* and add secrets:
-   - `OPENROUTER_API_KEY`: your OpenRouter key (optional; without it the rule-based reasoner is used)
-   - `SENTORA_API_TOKEN`: any long random string. It protects approve/reject, failure
-     injection and pause. The dashboard asks for it the first time you use a control.
-   - optional variable `SENTORA_LLM_MODEL`
-4. From the repo root, publish (your token stays in your shell):
+1. Create a free account at render.com and connect GitHub. Render must be allowed to read the repo;
+   a private repo owned by another GitHub user needs the owner to authorise Render (or use a copy
+   of the repo under your own account).
+2. New > Blueprint, select the repo. `render.yaml` configures the service (Docker, health check,
+   a generated `SENTORA_API_TOKEN`, and a smaller memory-leak demo for the 512 MB limit).
+3. In the service's Environment tab add `OPENROUTER_API_KEY` (optional; without it the rule-based
+   reasoner is used) and optionally `SENTORA_LLM_MODEL`.
+4. Open the service URL. The dashboard asks for `SENTORA_API_TOKEN` (shown in the Environment tab)
+   the first time you use a control. After a wake-up it spends ~20 s learning its baseline.
 
-   ```powershell
-   $env:HF_TOKEN = "hf_xxx"
-   python scripts/deploy_huggingface.py YOUR-USERNAME/YOUR-SPACE
-   ```
+**Not verified:** this image has not been built or run on Render, and 0.1 CPU may make timing noisy.
+Do a full rehearsal on the live URL before presenting, and wake the service first.
 
-5. The Space builds the image (a few minutes) and serves the dashboard at
-   `https://huggingface.co/spaces/YOUR-USERNAME/YOUR-SPACE` (use the "Direct URL" for a full-page view).
-
-## Option B: Render (free web service)
-
-1. Make the GitHub repo reachable by your Render account (the repo owner connects it, or fork it).
-2. New > Blueprint > pick the repo. `render.yaml` configures the service.
-3. Add `OPENROUTER_API_KEY` in the Render environment.
-
-Free Render services sleep after ~15 minutes idle (first request takes about a minute to wake)
-and lose local files on redeploy. Wake it before presenting.
+Hugging Face Docker Spaces now require a paid PRO plan, so they are not a free option.
 
 ## Run the container locally
 

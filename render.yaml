@@ -10,5 +10,7 @@ services:
         generateValue: true
       - key: ANTHROPIC_API_KEY      # optional: enables Claude for root cause analysis
         sync: false
+      - key: SENTORA_LEAK_CAP_ITEMS   # free tier has 512 MB RAM: cap the demo memory leak at ~120 MB
+        value: "30"
       - key: SENTORA_REGION
         value: render-demo
