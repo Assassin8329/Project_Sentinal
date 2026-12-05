@@ -5,8 +5,10 @@ under SENTORA's control. Failures are injected only into these services.
 
 ## Start
 
+Use `--fresh` to clear incident history from earlier runs:
+
 ```bash
-python -m sentora
+python -m sentora --fresh
 ```
 
 Wait ~20 s ("learning" turns false at `/api/v1/health`), then open http://127.0.0.1:8000.
@@ -50,3 +52,15 @@ execution and verified recovery. Typical times on a laptop: 8-21 seconds.
 4. After the fix the system checks health for 5 consecutive probes before saying "Resolved".
 5. If a fix fails, it tries the next strategy, then escalates to a human.
 6. Kill switch: `POST /api/v1/control/pause`.
+
+## Using the dashboard (no terminal needed)
+
+1. Open **Failure Lab**, pick a failure and a service, and select **Inject failure**.
+2. Watch **Overview**: the dependency map turns red along the failing chain and the
+   incident stepper advances (Detected, Investigating, Awaiting approval, Recovering,
+   Verifying, Resolved).
+3. For medium-risk fixes, go to **Recovery** and select **Approve**. Your name is the
+   one shown in the sidebar (select it to change it); it is recorded in the audit trail.
+4. Open the incident (**Incidents**) for the AI diagnosis, evidence, actions and timeline.
+5. **Monitoring** shows the spike, the shaded incident window and the recovery.
+6. **Pause automation** is the kill switch; **Reset environment** returns the demo to a clean state.

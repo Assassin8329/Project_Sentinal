@@ -28,19 +28,42 @@ execution are decided by code in `remediation.py`, not by the model.
 
 ## Evaluation
 
-`scripts/evaluate_ai.py` scores a reasoner on labelled incident cases
+`scripts/evaluate_ai.py` scores each reasoner on 10 labelled incident cases
 (`sentora/evaluation.py`): category accuracy, root-service accuracy, first-action
-accuracy, and the number of unsafe outputs.
+accuracy and the number of unsafe outputs.
 
-Current result for the rule-based reasoner: 10/10 on all measures, 0 unsafe outputs.
-**Caveat:** the cases and the rules were written by the same team, so this is a
-regression check, not independent validation. The evaluation exists mainly to
-measure the LLM reasoner, whose output is not deterministic: run it with
-`ANTHROPIC_API_KEY` set and compare. We also verify behaviour end to end by
-running real failures (see DEMO.md), where recovery is checked by live health probes.
+| Reasoner | Category | Root service | First action | Unsafe outputs |
+|---|---|---|---|---|
+| Rule-based (offline) | 10/10 | 10/10 | 10/10 | 0 |
+| LLM via OpenRouter, first prompt | 8/10 | 9/10 | 9/10 | 0 |
+| LLM via OpenRouter, after prompt tightening | 10/10 | 10/10 | 10/10 | 0 |
 
-Safety is tested separately: invalid or unsafe model output is rejected
-(`tests/test_core.py`), and a model failure falls back to rules.
+**Read these numbers with care.** The cases and the rules were written by the same
+team, and the LLM prompt was tightened *after* seeing its misses on these same
+cases, so 10/10 is optimistic and not independent validation. The useful
+evidence is elsewhere: (1) the first LLM run shows the validation layer working,
+since an answer with no valid action was rejected and the system fell back to
+rules; (2) real failures were run end to end and recovery was checked by live
+health probes, not by trusting the AI. Single runs at temperature 0; results can
+vary by model and run.
+
+Safety is tested separately in `tests/test_core.py` and `tests/test_recovery.py`:
+invalid or unsafe model output is rejected, a model failure falls back to rules,
+a requester cannot approve its own action, and the kill switch and circuit
+breaker block execution.
+
+## AI provider chain
+
+`make_reasoner()` builds a chain: OpenRouter (if `OPENROUTER_API_KEY`), Anthropic
+(if `ANTHROPIC_API_KEY`), then any other provider supported by the team's
+multi-provider router (`ai_engine/providers.py`: Gemini, OpenAI, Groq, Mistral,
+Ollama, ...). The first valid, safe answer wins; if all fail, rule-based
+diagnosis takes over. Logs pass through the shared redaction and prompt-injection
+guard (`ai_engine/redaction.py`) before reaching any model.
+
+Notes on reasoning models: some models spend their whole token budget thinking and
+return nothing. The OpenRouter client caps reasoning effort and rejects empty
+answers, which then trigger the fallback.
 
 ## Limitations
 

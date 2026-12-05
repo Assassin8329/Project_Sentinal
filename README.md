@@ -50,8 +50,11 @@ python -m pytest                                # unit tests
 ```
 
 For AI root cause analysis, copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`
-(optionally `SENTORA_LLM_MODEL`); `ANTHROPIC_API_KEY` also works. `.env` is git-ignored.
-Without a key a deterministic rule-based reasoner is used, so the demo always works.
+(optionally `SENTORA_LLM_MODEL`); Gemini, Anthropic and other providers also work through
+the multi-provider router. `.env` is git-ignored. Without a key a deterministic rule-based
+reasoner is used, so the demo always works. Start clean with `python -m sentora --fresh`.
+
+Then open **Failure Lab** in the dashboard, inject a failure, and watch SENTORA recover.
 
 See [docs/DEMO.md](docs/DEMO.md) for the walkthrough, [docs/AI.md](docs/AI.md) for
 the AI design and evaluation, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the cloud setup.

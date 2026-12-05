@@ -34,8 +34,8 @@ export function SummaryCard({ label, value, detail, tone }) {
   </article>
 }
 
-export function ServiceTable({ services, compact = false }) {
-  if (!services.length) return <EmptyState title="No services to show" detail="Service data will appear when it is available from the monitoring API." />
+export function ServiceTable({ services, compact = false, emptyTitle = 'No services to show', emptyDetail = 'Service data will appear when it is available from the monitoring API.' }) {
+  if (!services.length) return <EmptyState title={emptyTitle} detail={emptyDetail} />
   return <div className="table-scroll"><table>
     <caption className="sr-only">Monitored services and current health signals</caption>
     <thead><tr><th scope="col">Service</th><th scope="col">Status</th>{!compact && <th scope="col">Region</th>}<th scope="col">CPU</th><th scope="col">Memory</th><th scope="col">Latency</th><th scope="col">Errors</th>{!compact && <th scope="col">Last signal</th>}</tr></thead>

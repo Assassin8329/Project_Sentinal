@@ -32,7 +32,7 @@ export default function Overview({ data, onNavigate, onOpenIncident }) {
     </Panel>
     <div className="two-column-layout overview-lower">
       <Panel title="Services requiring attention" subtitle="Anything not healthy right now" action={<button className="text-button" onClick={() => onNavigate('monitoring')}>All services <Icon name="arrow" size={14} /></button>}>
-        <ServiceTable services={services.filter((s) => s.state !== 'Healthy' && s.state !== 'Learning')} compact />
+        <ServiceTable services={services.filter((s) => s.state !== 'Healthy' && s.state !== 'Learning')} compact emptyTitle="All services healthy" emptyDetail="Nothing needs attention right now." />
       </Panel>
       <Panel title="Recent incidents" subtitle="Select one to open its investigation" action={<button className="text-button" onClick={() => onNavigate('incidents')}>View all <Icon name="arrow" size={14} /></button>}>
         <IncidentList incidents={incidents.slice(0, 4)} onOpen={onOpenIncident} />

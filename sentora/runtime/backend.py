@@ -38,6 +38,7 @@ class ProcessBackend:
         self.log_dir = log_dir or ROOT / ".runtime" / "logs"
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self._procs: dict[str, subprocess.Popen] = {}
+        self._logs_started: set[str] = set()
         self._versions: dict[str, str] = {n: s.stable_version for n, s in SERVICES.items()}
 
     def _spec(self, name: str) -> ServiceSpec:
@@ -60,7 +61,9 @@ class ProcessBackend:
             "DEPENDS_ON": deps,
             "PYTHONUNBUFFERED": "1",
         }
-        out = open(self._log_path(name), "ab")
+        # First start in this run truncates stale logs from earlier runs; restarts keep appending.
+        out = open(self._log_path(name), "ab" if name in self._logs_started else "wb")
+        self._logs_started.add(name)
         self._procs[name] = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "sentora.demo.service:app",
              "--host", "127.0.0.1", "--port", str(spec.port), "--log-level", "warning"],

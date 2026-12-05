@@ -18,7 +18,7 @@ export default function Recovery({ data, operator, onDecide, busy, onOpenInciden
           <caption className="sr-only">Recovery proposals, requests, approvals, and status</caption>
           <thead><tr><th scope="col">Action</th><th scope="col">Risk</th><th scope="col">Requested by</th><th scope="col">Approved by</th><th scope="col">Status</th><th scope="col">Requested</th><th scope="col">Review</th></tr></thead>
           <tbody>{actions.map((a) => <tr key={a.id}>
-            <th scope="row"><span className="service-name">{a.name}</span><span className="table-subline">{a.service} · {a.id} · {a.incident}</span><span className="table-subline">{a.rationale}</span></th>
+            <th scope="row" className="action-cell"><span className="service-name">{a.name}</span><span className="table-subline">{a.service} · {a.id} · {a.incident}</span><span className="table-subline">{a.rationale}</span></th>
             <td><Badge tone={toneOf(a.risk)}>{a.risk}</Badge></td><td>{a.requestedBy}</td><td>{a.approvedBy}</td>
             <td><Badge tone={toneOf(a.state)}>{a.state}</Badge></td><td>{a.time}</td>
             <td>{a.state === 'Awaiting approval' ? <div className="review-actions">

@@ -22,7 +22,7 @@ export default function Analysis({ data }) {
         <Panel title="Incident timeline" subtitle="Detection to resolution, newest first"><div className="timeline">{a.timeline.map((e, i) => <div className="timeline-event" key={`${e.time}-${i}`}><span className="timeline-dot" /><time>{e.time}</time><div><strong>{e.text}</strong>{e.detail && <p>{e.detail}</p>}</div></div>)}</div></Panel>
       </div>
       <Panel title="Recovery strategies" subtitle="Ordered by the AI. SENTORA tries the first; if verification fails it moves to the next, then escalates to a human." className="spaced-panel">
-        <div className="why-list">{(a.candidates || []).map((c, i) => <div className="why-row" key={`${c.kind}-${c.service}`}><span>0{i + 1}</span><strong>{c.kind === 'rollback' ? `Roll back ${c.service}` : `Restart ${c.service}`}</strong><span className="text-muted">{c.rationale}</span></div>)}</div>
+        <div className="strategy-list">{(a.candidates || []).map((c, i) => <div className="strategy-row" key={`${c.kind}-${c.service}`}><span className="strategy-rank">0{i + 1}</span><strong>{c.kind === 'rollback' ? `Roll back ${c.service}` : `Restart ${c.service}`}</strong><span className="text-muted">{c.rationale}</span></div>)}</div>
       </Panel></>}
   </>
 }
