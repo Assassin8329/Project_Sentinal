@@ -1,0 +1,4 @@
+fastapi>=0.110,<1.0
+numpy>=1.26,<3.0
+prometheus-client>=0.20,<1.0
+scikit-learn>=1.4,<2.0

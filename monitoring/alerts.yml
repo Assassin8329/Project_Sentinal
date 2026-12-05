@@ -1,0 +1,18 @@
+groups:
+  - name: sentinel-demo
+    rules:
+      - alert: DemoAppUnavailable
+        expr: up{job="sentinel-demo"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Demo application metrics endpoint is unavailable
+
+      - alert: ElevatedRequestErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / clamp_min(rate(http_requests_total[5m]), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of requests are returning server errors
