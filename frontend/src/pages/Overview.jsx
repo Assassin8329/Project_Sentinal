@@ -19,7 +19,7 @@ export default function Overview({ data, onNavigate, onOpenIncident }) {
       <p className="live-incident-note">Status: {statusLabel(active.status)}. {active.status === 'Awaiting approval' ? 'A human decision is needed in Recovery.' : 'SENTORA is handling this incident.'}</p>
     </section>}
     <div className="summary-grid">
-      <SummaryCard label="Services monitored" value={overview.services} detail="Gateway, API and database" tone="blue" />
+      <SummaryCard label="Services monitored" value={overview.services} detail={data.services.map((s) => s.name).join(", ")} tone="blue" />
       <SummaryCard label="Healthy services" value={`${overview.healthy} / ${overview.services}`} detail={`${pct}% of monitored services`} tone="green" />
       <SummaryCard label="Needs attention" value={overview.warning + overview.critical} detail={`${overview.critical} critical · ${overview.warning} warning`} tone="amber" />
       <SummaryCard label="Open incidents" value={overview.openIncidents} detail={overview.openIncidents ? 'Being handled' : 'None right now'} tone="red" />

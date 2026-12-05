@@ -17,12 +17,13 @@ from sentora.demo.scenarios import SCENARIOS, inject
 from sentora.engine import Engine
 from sentora.runtime.backend import ProcessBackend
 from sentora.store import Store
+from sentora.topology import SERVICES
 
 
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("scenario", choices=SCENARIOS)
-    p.add_argument("service", choices=["db", "api", "gateway"])
+    p.add_argument("service", choices=list(SERVICES))
     p.add_argument("--approve", default="Rakesh", help="name used to approve medium-risk actions")
     p.add_argument("--timeout", type=int, default=90)
     args = p.parse_args()

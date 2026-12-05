@@ -31,6 +31,15 @@ simulated: a load generator sends traffic with a daily wave, random jitter and o
 failures are injected on purpose from the Failure Lab. Recovery acts only on these demo services.
 Detection, diagnosis, approvals and the audit trail all run on those live measurements.
 
+### Richer local topology
+
+By default SENTORA runs three services, which fits a small free host. For a bigger local demo run
+five services (gateway, api, auth, cache, db) with a branching dependency graph:
+
+```bash
+SENTORA_PROFILE=extended python -m sentora --fresh      # PowerShell: $env:SENTORA_PROFILE="extended"
+```
+
 ## Safety model
 
 - Recovery runs only against the demo environment owned by this project.

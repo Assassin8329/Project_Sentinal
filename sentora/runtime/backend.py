@@ -18,7 +18,7 @@ from typing import Protocol
 
 import httpx
 
-from sentora.topology import SERVICES, ServiceSpec
+from sentora.topology import SERVICES, ServiceSpec, start_order
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -136,7 +136,7 @@ class ProcessBackend:
             return list(deque((ln.rstrip() for ln in fh), maxlen=lines))
 
     def start_all(self) -> None:
-        for name in ("db", "api", "gateway"):
+        for name in start_order():
             self.start(name)
 
     def stop_all(self) -> None:

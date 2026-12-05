@@ -14,7 +14,7 @@ from dataclasses import dataclass, asdict
 import httpx
 from prometheus_client.parser import text_string_to_metric_families
 
-from sentora.topology import SERVICES, dependents_of
+from sentora.topology import SERVICES, request_paths
 
 FEATURES = ("latency_ms", "error_rate", "memory_mb", "cpu_pct", "rps")
 
@@ -94,7 +94,7 @@ class Collector:
             err_rate = d_err / total if total else 0.0
             elapsed = now - prev_t
             # The collector's own latency probe hits this service and every dependent's chain once per poll.
-            probes = 1 + len(dependents_of(name))
+            probes = request_paths(name)
             rps = max(0.0, total - probes) / elapsed if elapsed > 0.2 else 0.0
             self._last_counts[name] = (m["ok"], m["err"], now)
         except httpx.HTTPError:

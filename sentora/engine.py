@@ -12,7 +12,7 @@ from sentora.rca import Candidate, Diagnosis, diagnose, gather_evidence
 from sentora.remediation import PolicyError, Remediator, label
 from sentora.runtime.backend import Backend
 from sentora.store import Store
-from sentora.topology import SERVICES
+from sentora.topology import SERVICES, start_order
 
 BASE_RPS = 5.0
 
@@ -212,7 +212,7 @@ class Engine:
         with self.lock:
             for name in SERVICES:
                 self.backend.set_version(name, SERVICES[name].stable_version)
-            for name in ("db", "api", "gateway"):
+            for name in start_order():
                 self.backend.restart(name)
             for det in self.detectors.values():
                 det.reset()

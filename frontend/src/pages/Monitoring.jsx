@@ -3,7 +3,7 @@ import { LineChart } from '../components/Charts.jsx'
 import { Badge, Panel, SectionHeading } from '../components/Primitives.jsx'
 import { ServiceTable } from './shared.jsx'
 
-const COLORS = { db: '#2f7fb5', api: '#1fa38a', gateway: '#8a63c9' }
+const COLORS = { db: '#2f7fb5', api: '#1fa38a', gateway: '#8a63c9', auth: '#d9822b', cache: '#d4558a' }
 const CHARTS = [
   { key: 'latency', title: 'Request latency', unit: ' ms', threshold: 300 },
   { key: 'memory', title: 'Memory (resident)', unit: ' MB', threshold: 150 },

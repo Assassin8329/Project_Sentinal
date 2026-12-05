@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 
 
@@ -18,11 +19,43 @@ class ServiceSpec:
         return f"http://127.0.0.1:{self.port}"
 
 
-SERVICES: dict[str, ServiceSpec] = {
-    "db": ServiceSpec("db", 8101, capacity_rps=20.0),
-    "api": ServiceSpec("api", 8102, depends_on=("db",)),
-    "gateway": ServiceSpec("gateway", 8100, depends_on=("api",)),
-}
+# "standard" (default) is three services and fits a small free host. "extended" is a five-service
+# e-commerce-style graph (gateway -> api, auth; api -> db, cache; auth -> db) for a richer local demo.
+PROFILE = os.environ.get("SENTORA_PROFILE", "standard").lower()
+
+if PROFILE == "extended":
+    SERVICES: dict[str, ServiceSpec] = {
+        "db": ServiceSpec("db", 8101, capacity_rps=40.0),  # two request paths reach the database
+        "cache": ServiceSpec("cache", 8104),
+        "auth": ServiceSpec("auth", 8103, depends_on=("db",)),
+        "api": ServiceSpec("api", 8102, depends_on=("db", "cache")),
+        "gateway": ServiceSpec("gateway", 8100, depends_on=("api", "auth")),
+    }
+else:
+    SERVICES = {
+        "db": ServiceSpec("db", 8101, capacity_rps=20.0),
+        "api": ServiceSpec("api", 8102, depends_on=("db",)),
+        "gateway": ServiceSpec("gateway", 8100, depends_on=("api",)),
+    }
+
+
+def start_order() -> list[str]:
+    """Dependencies first, so every service starts after what it relies on."""
+    order: list[str] = []
+    def visit(name: str) -> None:
+        if name in order:
+            return
+        for dep in SERVICES[name].depends_on:
+            visit(dep)
+        order.append(name)
+    for name in SERVICES:
+        visit(name)
+    return order
+
+
+def request_paths(name: str) -> int:
+    """How many call paths from the edge reach ``name`` (a probe on a caller also reaches it)."""
+    return 1 + sum(request_paths(s.name) for s in SERVICES.values() if name in s.depends_on)
 
 
 def dependents_of(name: str) -> list[str]:
