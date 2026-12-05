@@ -1,5 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
-const USE_SAMPLE_DATA = import.meta.env.VITE_USE_SAMPLE_DATA !== 'false'
+const USE_SAMPLE_DATA = import.meta.env.VITE_USE_SAMPLE_DATA === 'true'
 
 const sample = {
   overview: {
@@ -60,13 +60,31 @@ const sample = {
   ],
 }
 
+const TOKEN_KEY = 'sentora-token'
+const authHeaders = () => { const t = sessionStorage.getItem(TOKEN_KEY); return t ? { 'X-Sentora-Token': t } : {} }
+export const setAccessToken = (token) => sessionStorage.setItem(TOKEN_KEY, token)
+export const hasAccessToken = () => Boolean(sessionStorage.getItem(TOKEN_KEY))
+
 async function get(path, fallback) {
   if (USE_SAMPLE_DATA) return fallback
-  const response = await fetch(`${API_BASE}/api/v1/${path}`, {
-    headers: { Accept: 'application/json' },
-  })
+  const response = await fetch(`${API_BASE}/api/v1/${path}`, { headers: { Accept: 'application/json' } })
   if (!response.ok) throw new Error(`Request failed (${response.status})`)
   return response.json()
+}
+
+export class ApiError extends Error {
+  constructor(message, status) { super(message); this.status = status }
+}
+
+async function post(path, body = {}) {
+  if (USE_SAMPLE_DATA) throw new ApiError('Actions are disabled while showing sample data.', 0)
+  const response = await fetch(`${API_BASE}/api/v1/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(payload.detail || `Request failed (${response.status})`, response.status)
+  return payload
 }
 
 export const isUsingSampleData = USE_SAMPLE_DATA
@@ -74,6 +92,16 @@ export const getOverview = () => get('overview', sample.overview)
 export const getServices = () => get('services', sample.services)
 export const getPredictions = () => get('predictions', sample.predictions)
 export const getIncidents = () => get('incidents', sample.incidents)
-export const getAnalysis = () => get('analysis', sample.analysis)
+export const getAnalysis = (incident) => get(incident ? `analysis?incident=${encodeURIComponent(incident)}` : 'analysis', sample.analysis)
 export const getActions = () => get('recovery/actions', sample.actions)
 export const getReports = () => get('reports', sample.reports)
+export const getHealth = () => get('health', { status: 'sample', learning: false, paused: false, ai_reasoner: 'sample', ai_enabled: false, token_required: false })
+export const getHistory = (points = 90) => get(`metrics/history?points=${points}`, { series: {}, incidents: [], intervalSeconds: 1 })
+export const getTopology = () => get('topology', { nodes: [] })
+export const getIncidentDetail = (id) => get(`incidents/${encodeURIComponent(id)}`, null)
+export const getScenarios = () => get('demo/scenarios', { scenarios: {}, services: [] })
+
+export const decideAction = (id, approver, approve) => post(`recovery/actions/${id}/${approve ? 'approve' : 'reject'}`, { approver })
+export const runScenario = (scenario, service) => post('demo/scenarios', { scenario, service })
+export const resetDemo = () => post('demo/reset')
+export const setPaused = (paused) => post(`control/${paused ? 'pause' : 'resume'}`)

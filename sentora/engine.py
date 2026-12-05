@@ -195,3 +195,17 @@ class Engine:
     def approve(self, action_id: str, approver: str, approve: bool) -> dict:
         with self.lock:
             return self.remediator.decide(action_id, approver, approve)
+
+    def reset_environment(self) -> None:
+        """Return the demo services to a clean, stable state (demo environment only)."""
+        with self.lock:
+            for name in SERVICES:
+                self.backend.set_version(name, SERVICES[name].stable_version)
+            for name in ("db", "api", "gateway"):
+                self.backend.restart(name)
+            for det in self.detectors.values():
+                det.reset()
+            self.collector._last_counts.clear()
+            for inc in self.store.list_incidents(only_open=True):
+                self.store.update_incident(inc["id"], status="Resolved", closed=time.time())
+                self.store.add_event(inc["id"], "Closed by environment reset", "Demo environment was reset.")

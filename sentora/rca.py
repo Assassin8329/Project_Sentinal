@@ -191,6 +191,11 @@ SYSTEM_PROMPT = (
     "root_service (a service name from the evidence), summary (2 sentences), confidence (0-1), "
     "hypotheses (list of {title, confidence, evidence, source}), candidates (ordered list of "
     "{kind, service, rationale}; kind must be 'restart' or 'rollback'). "
+    "Rules: root_service is the affected service none of whose own dependencies are affected "
+    "(failures propagate UP the dependency graph to dependents). 'candidates' must contain at least "
+    "one entry and its first entry must be on root_service. Use 'rollback' only when the service runs a "
+    "non-stable version; use 'restart' for crashes, memory growth, CPU saturation and unexplained slowness. "
+    "Memory that grew by tens of MB with rising latency is memory_leak even without log lines. "
     "Cite concrete numbers or log lines. If evidence is weak, say so and lower confidence."
 )
 
@@ -251,13 +256,18 @@ class OpenRouterReasoner:
         resp = httpx.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-            json={"model": self.model, "max_tokens": 1200, "temperature": 0,
+            json={"model": self.model, "max_tokens": 4000, "temperature": 0,
+                  "reasoning": {"effort": "low"},  # reasoning models otherwise spend the whole budget thinking
+                  "response_format": {"type": "json_object"},
                   "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                                {"role": "user", "content": json.dumps(payload)}]},
-            timeout=45,
+            timeout=60,
         )
         resp.raise_for_status()
-        text = resp.json()["choices"][0]["message"]["content"]
+        choice = resp.json()["choices"][0]
+        text = choice["message"].get("content") or ""
+        if not text.strip():
+            raise ValueError(f"model returned no answer (finish_reason={choice.get('finish_reason')})")
         data = json.loads(text[text.index("{"): text.rindex("}") + 1])
         return parse_diagnosis(data, ev, self.name)
 

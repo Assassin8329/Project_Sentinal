@@ -81,8 +81,11 @@ def service_states() -> dict[str, str]:
 
 @app.get("/api/v1/health")
 def health() -> dict:
+    reasoner = (engine().reasoner or make_reasoner()).name
     return {"status": "ok", "learning": engine().learning, "paused": engine().remediator.paused,
-            "ai_reasoner": (engine().reasoner or make_reasoner()).name}
+            "ai_reasoner": reasoner, "ai_enabled": not reasoner.startswith("offline"),
+            "auto_remediate": engine().remediator.auto_remediate, "ticks": engine().ticks,
+            "token_required": bool(os.environ.get("SENTORA_API_TOKEN"))}
 
 
 @app.get("/api/v1/services")
@@ -179,6 +182,8 @@ def analysis(incident: str | None = None) -> dict:
     return {
         "incident": inc["id"], "title": inc["title"], "status": inc["status"], "reasoner": d["reasoner"],
         "summary": d["summary"], "confidence": d["confidence"], "notes": d.get("notes", []),
+        "category": d["category"], "rootService": d["root_service"], "status": inc["status"],
+        "candidates": [{"kind": c["kind"], "service": c["service"], "rationale": c["rationale"]} for c in d["candidates"]],
         "hypotheses": [{"title": h["title"], "confidence": h["confidence"], "evidence": h["evidence"],
                         "source": h["source"]} for h in d["hypotheses"]],
         "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"]} for e in store.events(inc["id"])],
@@ -214,6 +219,41 @@ def reports() -> list[dict]:
         {"name": "Incidents resolved", "value": f"{len(resolved)} of {len(allinc)}", "note": "Verified recoveries", "progress": round(len(resolved) / len(allinc) * 100) if allinc else 0},
         {"name": "Human-approved actions", "value": f"{len(human)} of {len(acts)}", "note": "Remaining actions were low risk and auto-approved by policy", "progress": round(len(human) / len(acts) * 100) if acts else 0},
     ]
+
+
+@app.get("/api/v1/metrics/history")
+def metrics_history(points: int = 90) -> dict:
+    """Recent samples per service for time-series charts, plus incident windows."""
+    points = max(10, min(points, 600))
+    series = {}
+    for name in SERVICES:
+        series[name] = [{"t": int(s.ts * 1000), "latency": round(s.latency_ms, 1), "memory": round(s.memory_mb, 1),
+                         "cpu": round(s.cpu_pct, 1), "errors": round(s.error_rate * 100, 1), "up": s.up and s.ready}
+                        for s in engine().collector.recent(name, points)]
+    windows = [{"id": i["id"], "title": i["title"], "severity": i["severity"], "start": int(i["opened"] * 1000),
+                "end": int(i["closed"] * 1000) if i["closed"] else None, "services": i["affected"]}
+               for i in engine().store.list_incidents()]
+    return {"series": series, "incidents": windows, "intervalSeconds": engine().tick_s}
+
+
+@app.get("/api/v1/topology")
+def topology() -> dict:
+    states = service_states()
+    return {"nodes": [{"name": n, "state": states[n], "dependsOn": list(spec.depends_on), "port": spec.port}
+                      for n, spec in SERVICES.items()]}
+
+
+@app.get("/api/v1/incidents/{incident_id}")
+def incident_detail(incident_id: str) -> dict:
+    store = engine().store
+    inc = store.get_incident(incident_id)
+    if not inc:
+        raise HTTPException(404, "unknown incident")
+    return {**_incident_row(inc), "affected": inc["affected"], "diagnosis": inc["diagnosis"],
+            "closed": iso(inc["closed"]),
+            "durationSeconds": round((inc["closed"] or time.time()) - inc["opened"]),
+            "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"]} for e in store.events(incident_id)],
+            "actions": [_action_row(a) for a in store.list_actions(incident_id)]}
 
 
 # -- control endpoints (token protected when SENTORA_API_TOKEN is set) -----------------
@@ -257,6 +297,14 @@ def run_scenario(body: Scenario) -> dict:
         return {"message": inject(body.scenario, body.service, state["backend"])}
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/v1/demo/reset", dependencies=[Depends(require_token)])
+def reset_demo() -> dict:
+    if engine().learning:
+        raise HTTPException(409, "still learning baseline")
+    engine().reset_environment()
+    return {"message": "Demo environment reset to the stable release."}
 
 
 @app.post("/api/v1/control/{mode}", dependencies=[Depends(require_token)])
