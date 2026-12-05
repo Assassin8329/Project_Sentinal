@@ -502,3 +502,6 @@ select { min-height: 27px; padding: 0 8px; border: 1px solid var(--border-strong
 .drawer .life-label { white-space: normal; font-size: 9px; line-height: 1.2; }
 .drawer .life-step:not(:last-child)::after { min-width: 6px; }
 @media (max-width: 760px) { .strategy-row { grid-template-columns: 28px 1fr; } .strategy-row .text-muted { grid-column: 2; } }
+
+.drawer-head-actions { display: flex; align-items: center; gap: 8px; }
+.drawer-head-actions a { text-decoration: none; }

@@ -9,6 +9,7 @@ from sentora.topology import SERVICES
 
 SCENARIOS = {
     "crash": "A service process dies.",
+    "bad_config": "A bad configuration is deployed. Restarting does NOT fix it, so SENTORA must try another strategy.",
     "bad_deploy": "A faulty release is deployed and starts erroring.",
     "memory_leak": "A service leaks memory until it slows down.",
     "latency": "A service becomes slow with no obvious resource cause.",
@@ -24,6 +25,9 @@ def inject(scenario: str, service: str, backend: Backend) -> str:
     url = SERVICES[service].url
     if scenario == "bad_deploy":
         backend.set_version(service, "v2-bad")
+        backend.restart(service)
+    elif scenario == "bad_config":
+        backend.set_persistent(service, "errors=0.7")
         backend.restart(service)
     elif scenario == "memory_leak":
         httpx.post(url + "/fault", json={"type": "memory_leak", "value": 4}, timeout=3)

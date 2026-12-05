@@ -49,6 +49,12 @@ _proc = psutil.Process()
 _leak: list[bytearray] = []
 faults: dict[str, float] = {}
 
+# A misconfiguration baked into the deployment: it is re-applied on every start, so a plain
+# restart does not clear it. Only reverting the configuration (a rollback) does.
+for _item in filter(None, os.environ.get("PERSISTENT_FAULTS", "").split(",")):
+    _k, _, _v = _item.partition("=")
+    faults[_k] = float(_v or 1)
+
 app = FastAPI(title=f"demo-{NAME}")
 _client: httpx.AsyncClient | None = None
 
@@ -81,6 +87,9 @@ async def _startup() -> None:
     asyncio.create_task(_leak_task())
     _proc.cpu_percent(None)
     log.info("started version=%s deps=%s", VERSION, DEPENDENCIES or "none")
+    if os.environ.get("PERSISTENT_FAULTS"):
+        log.error("config reload: invalid override '%s' from deploy manifest is active; elevated error rate expected",
+                  os.environ["PERSISTENT_FAULTS"])
     if VERSION in BAD_VERSIONS:
         log.error("release %s loaded with known regression: elevated error rate", VERSION)
 

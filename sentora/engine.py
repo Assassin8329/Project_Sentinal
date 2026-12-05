@@ -8,7 +8,7 @@ import time
 from sentora.collector import Collector, LoadGenerator
 from sentora.detection import Anomaly, ServiceDetector, Z_LIMIT
 from sentora.incidents import IncidentManager
-from sentora.rca import Diagnosis, diagnose, gather_evidence
+from sentora.rca import Candidate, Diagnosis, diagnose, gather_evidence
 from sentora.remediation import PolicyError, Remediator, label
 from sentora.runtime.backend import Backend
 from sentora.store import Store
@@ -16,7 +16,7 @@ from sentora.topology import SERVICES
 
 SETTLE_TICKS = 2       # let correlated alerts arrive before investigating
 VERIFY_HEALTHY = 5     # consecutive healthy ticks needed to call a fix verified
-VERIFY_TIMEOUT = 40    # ticks before declaring a fix unsuccessful
+VERIFY_TIMEOUT = 25    # ticks before declaring a fix unsuccessful
 
 
 class Engine:
@@ -129,6 +129,15 @@ class Engine:
     def _propose_next(self, inc: dict, ctx: dict) -> None:
         iid = inc["id"]
         remaining = [c for c in ctx.get("candidates", []) if (c.kind, c.service) not in ctx["tried"]]
+        if not remaining and ctx["tried"]:
+            # The AI's own suggestions are used up. Fall back to a fixed, safe ladder of alternatives.
+            root = inc["service"]
+            ladder = [Candidate("restart", root, "Alternative: restart the root service."),
+                      Candidate("rollback", root, "Alternative: revert to the last known-good release and configuration.")]
+            remaining = [c for c in ladder if (c.kind, c.service) not in ctx["tried"]]
+            if remaining:
+                self.store.add_event(inc["id"], "Previous strategy failed; trying an alternative",
+                                     f"Next: {remaining[0].kind} {remaining[0].service}.")
         if not remaining:
             self.store.update_incident(iid, status="Escalated")
             self.store.add_event(iid, "Escalated to a human", "No further safe recovery strategies are available.")

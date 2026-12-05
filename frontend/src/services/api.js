@@ -105,3 +105,4 @@ export const decideAction = (id, approver, approve) => post(`recovery/actions/${
 export const runScenario = (scenario, service) => post('demo/scenarios', { scenario, service })
 export const resetDemo = () => post('demo/reset')
 export const setPaused = (paused) => post(`control/${paused ? 'pause' : 'resume'}`)
+export const reportUrl = (id) => `${API_BASE}/api/v1/incidents/${encodeURIComponent(id)}/report`

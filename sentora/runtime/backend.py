@@ -39,6 +39,7 @@ class ProcessBackend:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self._procs: dict[str, subprocess.Popen] = {}
         self._logs_started: set[str] = set()
+        self._persistent: dict[str, str] = {}
         self._versions: dict[str, str] = {n: s.stable_version for n, s in SERVICES.items()}
 
     def _spec(self, name: str) -> ServiceSpec:
@@ -60,6 +61,7 @@ class ProcessBackend:
             "SERVICE_VERSION": self._versions[name],
             "DEPENDS_ON": deps,
             "PYTHONUNBUFFERED": "1",
+            "PERSISTENT_FAULTS": self._persistent.get(name, ""),
         }
         # First start in this run truncates stale logs from earlier runs; restarts keep appending.
         out = open(self._log_path(name), "ab" if name in self._logs_started else "wb")
@@ -94,9 +96,16 @@ class ProcessBackend:
         self.stop(name)
         self.start(name)
 
+    def set_persistent(self, name: str, spec: str) -> None:
+        """Bake a misconfiguration into the deployment (demo scenarios only)."""
+        self._spec(name)
+        self._persistent[name] = spec
+
     def set_version(self, name: str, version: str) -> None:
         self._spec(name)
         self._versions[name] = version
+        if version == SERVICES[name].stable_version:  # reverting to the known-good release reverts its config
+            self._persistent.pop(name, None)
 
     def version(self, name: str) -> str:
         return self._versions[self._spec(name).name]

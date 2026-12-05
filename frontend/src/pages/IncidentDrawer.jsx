@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Lifecycle from '../components/Lifecycle.jsx'
 import { Badge, Panel } from '../components/Primitives.jsx'
+import { reportUrl } from '../services/api.js'
 import { duration, statusLabel, toneOf } from './shared.jsx'
 
 export default function IncidentDrawer({ incident, onClose, operator, onDecide, busy }) {
@@ -17,12 +18,12 @@ export default function IncidentDrawer({ incident, onClose, operator, onDecide, 
     <aside className="drawer" role="dialog" aria-modal="true" aria-label={incident ? `Incident ${incident.id}` : 'Incident'} tabIndex="-1" ref={ref}>
       <header className="drawer-head">
         <div><span className="eyebrow">INCIDENT {incident?.id}</span><h2>{incident?.title ?? 'Loading…'}</h2></div>
-        <button className="button-quiet button-small" onClick={onClose}>Close</button>
+        <div className="drawer-head-actions">{incident && <a className="button-secondary button-small" href={reportUrl(incident.id)} download>Download report</a>}<button className="button-quiet button-small" onClick={onClose}>Close</button></div>
       </header>
       {!incident ? <p className="text-muted">Loading incident…</p> : <div className="drawer-body">
         <div className="drawer-meta">
-          <Badge tone={toneOf(incident.severity)}>{incident.severity}</Badge><Badge tone={toneOf(incident.status)}>{statusLabel(incident.status)}</Badge>
-          <span>Affected: {incident.affected.join(', ')}</span><span>Duration: {duration(incident.durationSeconds)}</span>
+          <Badge tone={incident.priority === 'P1' ? 'critical' : incident.priority === 'P2' ? 'warning' : 'neutral'}>{incident.priority}</Badge><Badge tone={toneOf(incident.severity)}>{incident.severity}</Badge><Badge tone={toneOf(incident.status)}>{statusLabel(incident.status)}</Badge>
+          <span>{incident.impact}</span><span>Affected: {incident.affected.join(', ')}</span><span>Duration: {duration(incident.durationSeconds)}</span>
         </div>
         <Lifecycle status={incident.status} autoApproved={autoApproved} />
         {d && <Panel title="AI diagnosis" subtitle={`Reasoner: ${d.reasoner} · confidence ${Math.round(d.confidence * 100)}%`}>

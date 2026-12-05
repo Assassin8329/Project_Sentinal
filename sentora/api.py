@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -18,6 +19,7 @@ from ai_engine.prediction import predict_risk
 from sentora.demo.scenarios import SCENARIOS, inject
 from sentora.engine import Engine
 from sentora.rca import make_reasoner
+from sentora.reporting import incident_report, priority_of
 from sentora.remediation import PolicyError
 from sentora.runtime.backend import ProcessBackend
 from sentora.topology import SERVICES
@@ -161,8 +163,10 @@ def predictions() -> list[dict]:
 
 
 def _incident_row(i: dict) -> dict:
+    pr = priority_of(i)
     return {"id": i["id"], "title": i["title"], "service": i["service"], "severity": i["severity"],
-            "status": i["status"], "opened": iso(i["opened"]), "owner": i["owner"]}
+            "status": i["status"], "opened": iso(i["opened"]), "owner": i["owner"],
+            "priority": pr["priority"], "impact": pr["impact"]}
 
 
 @app.get("/api/v1/incidents")
@@ -243,6 +247,17 @@ def topology() -> dict:
                       for n, spec in SERVICES.items()]}
 
 
+@app.get("/api/v1/incidents/{incident_id}/report")
+def report(incident_id: str) -> Response:
+    store = engine().store
+    inc = store.get_incident(incident_id)
+    if not inc:
+        raise HTTPException(404, "unknown incident")
+    body = incident_report(inc, store.events(incident_id), store.list_actions(incident_id))
+    return Response(body, media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{incident_id}-report.md"'})
+
+
 @app.get("/api/v1/incidents/{incident_id}")
 def incident_detail(incident_id: str) -> dict:
     store = engine().store
@@ -254,6 +269,25 @@ def incident_detail(incident_id: str) -> dict:
             "durationSeconds": round((inc["closed"] or time.time()) - inc["opened"]),
             "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"]} for e in store.events(incident_id)],
             "actions": [_action_row(a) for a in store.list_actions(incident_id)]}
+
+
+@app.get("/metrics", include_in_schema=False)
+def self_metrics() -> Response:
+    """Prometheus metrics about SENTORA itself (incidents, recoveries, MTTR)."""
+    from prometheus_client import CollectorRegistry, Gauge, generate_latest
+    reg = CollectorRegistry()
+    store = engine().store
+    incs, acts = store.list_incidents(), store.list_actions()
+    g = Gauge("sentora_incidents", "Incidents by status", ("status",), registry=reg)
+    for status in {i["status"] for i in incs}:
+        g.labels(status).set(sum(1 for i in incs if i["status"] == status))
+    Gauge("sentora_actions_total", "Recovery actions proposed", registry=reg).set(len(acts))
+    Gauge("sentora_actions_verified_total", "Recovery actions verified successful", registry=reg).set(
+        sum(1 for a in acts if a["state"] == "Verified"))
+    done = [i["closed"] - i["opened"] for i in incs if i["status"] == "Resolved" and i["closed"]]
+    Gauge("sentora_mean_time_to_recover_seconds", "Mean time to recover", registry=reg).set(sum(done) / len(done) if done else 0)
+    Gauge("sentora_learning", "1 while learning the baseline", registry=reg).set(1 if engine().learning else 0)
+    return Response(generate_latest(reg), media_type="text/plain; version=0.0.4")
 
 
 # -- control endpoints (token protected when SENTORA_API_TOKEN is set) -----------------

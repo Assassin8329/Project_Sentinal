@@ -240,3 +240,36 @@ def test_openrouter_response_is_validated(monkeypatch):
     good = _json.dumps(good_model_output())
     monkeypatch.setattr(rca.httpx, "post", lambda *a, **k: Resp(good))
     assert rca.diagnose(CASES[0].evidence, [], rca.OpenRouterReasoner("k")).reasoner.startswith("openrouter:")
+
+
+def test_bad_config_plan_has_an_alternative_to_restart():
+    d = OfflineReasoner().diagnose([c for c in CASES if c.category == "bad_config"][0].evidence, [])
+    assert [c.kind for c in d.candidates] == ["restart", "rollback"]
+
+
+def test_persistent_config_survives_restart_but_not_rollback():
+    from sentora.runtime.backend import ProcessBackend
+    b = ProcessBackend.__new__(ProcessBackend)
+    b._versions, b._persistent = {"api": "v1"}, {}
+    b.set_persistent("api", "errors=0.7")
+    assert b._persistent == {"api": "errors=0.7"}
+    b.set_version("api", "v1")  # rollback to stable clears the baked-in config
+    assert b._persistent == {}
+
+
+def test_priority_ranks_user_facing_critical_highest():
+    from sentora.reporting import priority_of
+    big = priority_of({"severity": "Critical", "affected": ["db", "api", "gateway"]})
+    small = priority_of({"severity": "Warning", "affected": ["db"]})
+    assert big["priority"] == "P1" and big["userFacing"] and small["priority"] == "P3"
+
+
+def test_report_contains_diagnosis_actions_and_timeline():
+    from sentora.reporting import incident_report
+    inc = {"id": "INC-9", "title": "api: bad deploy", "status": "Resolved", "severity": "Critical", "opened": 10.0,
+           "closed": 31.0, "affected": ["api"], "diagnosis": {"summary": "Bad release.", "reasoner": "rules",
+           "confidence": 0.9, "hypotheses": []}}
+    act = {"id": "ACT-1", "params": {"label": "Roll back api"}, "kind": "rollback", "risk": "Medium",
+           "requested_by": "Sentora agent", "approved_by": "Rakesh", "state": "Verified"}
+    text = incident_report(inc, [{"ts": 11.0, "text": "Detected", "detail": ""}], [act])
+    assert "INC-9" in text and "Roll back api" in text and "Rakesh" in text and "Detected" in text and "21 s" in text
