@@ -8,7 +8,7 @@ services:
     envVars:
       - key: SENTORA_API_TOKEN      # protects approve/reject and failure-injection endpoints
         generateValue: true
-      - key: ANTHROPIC_API_KEY      # optional: enables Claude for root cause analysis
+      - key: OPENROUTER_API_KEY     # optional: enables the LLM for root cause analysis (set it in the Render dashboard)
         sync: false
       - key: SENTORA_LEAK_CAP_ITEMS   # free tier has 512 MB RAM: cap the demo memory leak at ~120 MB
         value: "30"
