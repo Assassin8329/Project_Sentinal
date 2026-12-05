@@ -9,9 +9,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import numpy as np
-from fastapi import Depends, FastAPI, Header, HTTPException
+import collections
+import csv
+import io
+import logging
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -47,6 +52,33 @@ app.add_middleware(
     allow_origins=os.environ.get("SENTORA_CORS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
     allow_methods=["GET", "POST"], allow_headers=["*"],
 )
+
+
+# -- enterprise hardening -------------------------------------------------------
+RATE_LIMIT = int(os.environ.get("SENTORA_RATE_LIMIT", "30"))  # state-changing requests per client per minute
+_hits: dict[str, collections.deque] = collections.defaultdict(collections.deque)
+
+
+@app.middleware("http")
+async def harden(request: Request, call_next):
+    if request.method == "POST":
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
+        now, q = time.monotonic(), _hits[ip]
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= RATE_LIMIT:
+            return JSONResponse({"detail": "rate limit exceeded; try again shortly"}, status_code=429,
+                                headers={"Retry-After": "30"})
+        q.append(now)
+    response = await call_next(request)
+    response.headers.update({
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Cross-Origin-Opener-Policy": "same-origin",
+    })
+    return response
 
 
 def engine() -> Engine:
@@ -133,7 +165,8 @@ def overview() -> dict:
         "metrics": [card("CPU utilization", "cpu_pct", "%", warn=70),
                     card("Memory usage", "memory_mb", " MB", warn=150),
                     card("Request latency", "latency_ms", " ms", warn=300),
-                    card("Error rate", "error_rate", "%", 100, warn=5)],
+                    card("Error rate", "error_rate", "%", 100, warn=5),
+                    card("Request rate", "rps", " rps")],
     }
 
 
@@ -245,6 +278,26 @@ def actions() -> list[dict]:
     return [_action_row(a) for a in engine().store.list_actions()]
 
 
+@app.get("/api/v1/audit")
+def audit(format: str = "json"):
+    """Full audit trail of every incident event and recovery action (JSON or CSV) for compliance export."""
+    store = engine().store
+    rows = []
+    for inc in store.list_incidents():
+        for ev in store.events(inc["id"]):
+            rows.append({"time": iso(ev["ts"]), "incident": inc["id"], "service": inc["service"],
+                         "actor": actor_of(ev["text"]), "event": ev["text"], "detail": ev["detail"] or ""})
+    rows.sort(key=lambda r: r["time"] or "")
+    if format == "csv":
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=["time", "incident", "service", "actor", "event", "detail"])
+        w.writeheader()
+        w.writerows(rows)
+        return Response(buf.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="sentora-audit.csv"'})
+    return {"entries": rows, "count": len(rows)}
+
+
 @app.get("/api/v1/reports")
 def reports() -> list[dict]:
     store = engine().store
@@ -271,7 +324,7 @@ def metrics_history(points: int = 90) -> dict:
     series = {}
     for name in SERVICES:
         series[name] = [{"t": int(s.ts * 1000), "latency": round(s.latency_ms, 1), "memory": round(s.memory_mb, 1),
-                         "cpu": round(s.cpu_pct, 1), "errors": round(s.error_rate * 100, 1), "up": s.up and s.ready}
+                         "cpu": round(s.cpu_pct, 1), "rps": round(s.rps, 1), "errors": round(s.error_rate * 100, 1), "up": s.up and s.ready}
                         for s in engine().collector.recent(name, points)]
     windows = [{"id": i["id"], "title": i["title"], "severity": i["severity"], "start": int(i["opened"] * 1000),
                 "end": int(i["closed"] * 1000) if i["closed"] else None, "services": i["affected"]}
@@ -367,7 +420,7 @@ def run_scenario(body: Scenario) -> dict:
     if engine().learning:
         raise HTTPException(409, "still learning baseline; try again in a few seconds")
     try:
-        return {"message": inject(body.scenario, body.service, state["backend"])}
+        return {"message": inject(body.scenario, body.service, state["backend"], engine().load)}
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 

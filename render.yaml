@@ -14,3 +14,7 @@ services:
         value: "30"
       - key: SENTORA_REGION
         value: render-demo
+      - key: SENTORA_SURGE_RPS      # the free instance has a fraction of a CPU: keep the demo surge modest
+        value: "24"
+      - key: SENTORA_LLM_MODEL
+        value: deepseek/deepseek-v4.1-flash

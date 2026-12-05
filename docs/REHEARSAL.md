@@ -28,9 +28,13 @@ approving anything risky."
 ## 3:30 Failure 3: fully autonomous (30 s)
 Inject **Memory leak**. Low-risk restart is auto-approved by policy; no human involved.
 
+## Optional: traffic surge (45 s)
+Inject **Traffic surge** into `db`. "Unusual traffic is detected, but demand is not a defect: a restart
+would not help." The AI diagnoses `traffic_surge` and proposes **Scale out** (2x capacity, capped at 4x). Approve it.
+
 ## 4:00 Proof (60 s)
 - **Incidents** > open one: AI diagnosis with evidence and confidence, actions, audit timeline,
-  **Download report**.
+  **Download report**. **Reports** > Export audit log (CSV) for compliance.
 - **Monitoring**: the spike, the shaded incident window, the recovery.
 - **Reports**: measured recovery time. Nothing is sample data.
 

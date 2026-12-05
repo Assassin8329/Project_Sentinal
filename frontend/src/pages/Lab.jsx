@@ -3,9 +3,9 @@ import Lifecycle from '../components/Lifecycle.jsx'
 import { Badge, Panel, SectionHeading } from '../components/Primitives.jsx'
 import { statusLabel, toneOf } from './shared.jsx'
 
-const DEFAULT_SERVICE = { bad_config: 'api', crash: 'db', bad_deploy: 'api', memory_leak: 'api', latency: 'gateway', cpu_spike: 'api' }
-const RISK_NOTE = { bad_config: 'Restart fails, then tries a rollback (needs approval)', crash: 'Needs human approval (db is stateful)', bad_deploy: 'Needs human approval (rollback)', memory_leak: 'Auto-recovers (low risk restart)', latency: 'Auto-recovers (low risk restart)', cpu_spike: 'Auto-recovers (low risk restart)' }
-const TITLES = { bad_config: 'Bad configuration (first fix fails)', crash: 'Service crash', bad_deploy: 'Bad deployment', memory_leak: 'Memory leak', latency: 'Slow responses', cpu_spike: 'CPU saturation' }
+const DEFAULT_SERVICE = { bad_config: 'api', crash: 'db', bad_deploy: 'api', memory_leak: 'api', latency: 'gateway', cpu_spike: 'api', traffic_surge: 'db' }
+const RISK_NOTE = { bad_config: 'Restart fails, then tries a rollback (needs approval)', crash: 'Needs human approval (db is stateful)', bad_deploy: 'Needs human approval (rollback)', memory_leak: 'Auto-recovers (low risk restart)', latency: 'Auto-recovers (low risk restart)', cpu_spike: 'Auto-recovers (low risk restart)', traffic_surge: 'Scales out capacity (needs approval on db)' }
+const TITLES = { bad_config: 'Bad configuration (first fix fails)', crash: 'Service crash', bad_deploy: 'Bad deployment', memory_leak: 'Memory leak', latency: 'Slow responses', cpu_spike: 'CPU saturation', traffic_surge: 'Traffic surge (scale out)' }
 
 export default function Lab({ data, onRun, onReset, onTogglePause, busy, onOpenIncident }) {
   const { scenarios, health, incidents } = data

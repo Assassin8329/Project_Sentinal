@@ -134,7 +134,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .panel-head { display: flex; min-height: 62px; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
 .panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.1px; }
 .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .metric-card { min-width: 0; padding: 14px 15px 11px; border-right: 1px solid var(--border); }
 .metric-card:last-child { border-right: 0; }
 .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: var(--muted); font-size: 10px; }

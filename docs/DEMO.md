@@ -21,6 +21,7 @@ Wait ~20 s ("learning" turns false at `/api/v1/health`), then open http://127.0.
 | `crash` | db | Detects outage, groups api and gateway alerts into one incident, finds db as root, proposes **restart** | Required (db is stateful) |
 | `memory_leak` | api | Sees memory climbing and GC-pressure logs, restarts the service | Auto (Low) |
 | `cpu_spike` | api | Sees CPU saturation, restarts | Auto (Low) |
+| `traffic_surge` | db | Sees request rate far above the db's 20 rps capacity with healthy errors, memory and CPU. Diagnoses demand (not a defect) and proposes **scale out** to 2x capacity; a restart would not help | Required (db is stateful) |
 | `latency` | gateway | Sees slowness with no resource cause, lowest-risk restart | Auto (Low) |
 
 ## Trigger from the API
