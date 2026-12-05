@@ -23,3 +23,12 @@ here. This file is updated as components are added.
 
 AI-assisted development tools were used during development, as permitted by the
 event guidelines. All code is reviewed and can be explained by the team.
+
+## Added in stage 2
+
+| Name | Purpose |
+|---|---|
+| uvicorn | ASGI server for demo services |
+| httpx | HTTP client for service calls and health probes |
+| psutil | Real process memory and CPU readings |
+| pytest | Test runner |

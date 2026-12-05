@@ -1,0 +1,159 @@
+"""A small configurable service used as the monitored target.
+
+One app, many roles: the role, port, version and dependencies come from
+environment variables. Faults can be injected over HTTP so recovery can be
+demonstrated safely. A restart naturally clears in-process faults, and a
+"bad" release version misbehaves until it is rolled back.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import random
+import sys
+import time
+
+import httpx
+import psutil
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
+from fastapi.responses import Response
+
+NAME = os.environ.get("SERVICE_NAME", "service")
+VERSION = os.environ.get("SERVICE_VERSION", "v1")
+BAD_VERSIONS = {"v2-bad"}
+DEPENDENCIES = [d for d in os.environ.get("DEPENDS_ON", "").split(",") if d]  # name=url
+
+logging.basicConfig(
+    stream=sys.stdout,
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s " + NAME + " %(message)s",
+)
+log = logging.getLogger(NAME)
+
+registry = CollectorRegistry()
+REQS = Counter("http_requests_total", "HTTP requests", ("status",), registry=registry)
+LAT = Histogram(
+    "http_request_duration_seconds", "Request latency", registry=registry,
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
+)
+MEM = Gauge("process_memory_mb", "Resident memory in MB", registry=registry)
+CPU = Gauge("process_cpu_percent", "Process CPU percent", registry=registry)
+INFO = Gauge("service_info", "Service version", ("version",), registry=registry)
+INFO.labels(VERSION).set(1)
+
+_proc = psutil.Process()
+_leak: list[bytearray] = []
+faults: dict[str, float] = {}
+
+app = FastAPI(title=f"demo-{NAME}")
+
+
+class Fault(BaseModel):
+    type: str  # latency | errors | memory_leak | cpu_spike | crash
+    value: float = 0.0
+
+
+def _effective_faults() -> dict[str, float]:
+    active = dict(faults)
+    if VERSION in BAD_VERSIONS:
+        active.setdefault("errors", 0.6)
+        active.setdefault("latency", 0.4)
+    return active
+
+
+async def _leak_task() -> None:
+    while True:
+        await asyncio.sleep(0.5)
+        if "memory_leak" in faults:
+            _leak.append(bytearray(int(faults["memory_leak"] * 1024 * 1024)))
+
+
+@app.on_event("startup")
+async def _startup() -> None:
+    asyncio.create_task(_leak_task())
+    _proc.cpu_percent(None)
+    log.info("started version=%s deps=%s", VERSION, DEPENDENCIES or "none")
+    if VERSION in BAD_VERSIONS:
+        log.error("release %s loaded with known regression: elevated error rate", VERSION)
+
+
+@app.get("/health/live")
+async def live() -> dict:
+    return {"status": "ok", "service": NAME, "version": VERSION}
+
+
+@app.get("/health/ready")
+async def ready() -> dict:
+    eff = _effective_faults()
+    if eff.get("errors", 0) >= 0.5:
+        raise HTTPException(503, "service degraded")
+    return {"status": "ready"}
+
+
+@app.get("/work")
+async def work() -> dict:
+    started = time.perf_counter()
+    eff = _effective_faults()
+    status = 200
+    try:
+        if "crash" in eff:
+            log.critical("fatal: simulated crash, exiting")
+            os._exit(1)
+        if "cpu_spike" in eff:
+            end = time.perf_counter() + 0.15
+            while time.perf_counter() < end:
+                pass
+            log.warning("cpu saturation detected, request took the slow path")
+        mem = _proc.memory_info().rss / 1e6
+        if "memory_leak" in eff and mem > 150:
+            await asyncio.sleep(min(2.0, (mem - 150) / 150))
+            log.warning("high memory pressure rss=%.0fMB, GC pauses increasing latency", mem)
+        if "latency" in eff:
+            await asyncio.sleep(eff["latency"])
+        if random.random() < eff.get("errors", 0):
+            status = 500
+            log.error("unhandled error processing request (version=%s)", VERSION)
+            raise HTTPException(500, "internal error")
+        async with httpx.AsyncClient(timeout=3) as client:
+            for dep in DEPENDENCIES:
+                dep_name, url = dep.split("=", 1)
+                try:
+                    r = await client.get(url + "/work")
+                    r.raise_for_status()
+                except Exception as exc:  # noqa: BLE001
+                    status = 502
+                    log.error("dependency %s failed: %s", dep_name, type(exc).__name__)
+                    raise HTTPException(502, f"dependency {dep_name} unavailable") from exc
+        return {"service": NAME, "version": VERSION}
+    finally:
+        REQS.labels(str(status)).inc()
+        LAT.observe(time.perf_counter() - started)
+
+
+@app.get("/metrics")
+async def metrics() -> Response:
+    MEM.set(_proc.memory_info().rss / 1e6)
+    CPU.set(_proc.cpu_percent(None))
+    return Response(generate_latest(registry), media_type="text/plain; version=0.0.4")
+
+
+@app.post("/fault")
+async def inject(fault: Fault) -> dict:
+    """Controlled fault injection for demos and tests."""
+    if fault.type not in {"latency", "errors", "memory_leak", "cpu_spike", "crash"}:
+        raise HTTPException(400, "unknown fault type")
+    faults[fault.type] = fault.value
+    log.warning("fault injected: %s=%s", fault.type, fault.value)
+    return {"active": faults}
+
+
+@app.delete("/fault")
+async def clear() -> dict:
+    faults.clear()
+    _leak.clear()
+    log.info("faults cleared")
+    return {"active": faults}
