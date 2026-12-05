@@ -161,7 +161,7 @@ function App() {
             {page === 'reports' && <Reports data={data} />}
           </>}
       </main>
-      <footer className="footer"><span>SENTORA · Autonomous operations for TRIVORA 2026</span><span>{isUsingSampleData ? 'Sample environment' : 'Live data'} <span className="footer-divider">·</span> refreshes every {POLL_MS / 1000}s</span></footer>
+      <footer className="footer"><span>SENTORA · Autonomous operations for TRIVORA 2026 <span className="footer-divider">·</span> <strong className="footer-brand">Kyrptonics AI</strong></span><span>{isUsingSampleData ? 'Sample environment' : 'Live data'} <span className="footer-divider">·</span> refreshes every {POLL_MS / 1000}s</span></footer>
     </div>
     {selectedId && <IncidentDrawer incident={detail} onClose={() => setSelectedId(null)} operator={operator} onDecide={onDecide} busy={busy} />}
   </div>

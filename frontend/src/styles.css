@@ -522,3 +522,4 @@ select { min-height: 27px; padding: 0 8px; border: 1px solid var(--border-strong
 .panel .chart-wrap:hover .chart-cursor { stroke: var(--blue); }
 @media (prefers-reduced-motion: reduce) { .chart-pulse { animation: none; } }
 .chart-grid-2 .panel:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.footer-brand { font-weight: 700; letter-spacing: .3px; color: var(--text, inherit); }
