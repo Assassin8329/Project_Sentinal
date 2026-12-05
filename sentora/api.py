@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -10,6 +11,7 @@ from datetime import datetime, timezone
 import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ai_engine.prediction import predict_risk
@@ -263,3 +265,9 @@ def control(mode: str) -> dict:
         raise HTTPException(404, "unknown control")
     engine().remediator.paused = mode == "pause"
     return {"paused": engine().remediator.paused}
+
+
+# -- serve the built dashboard (single-container deployment) -----------------------
+_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+if _dist.is_dir():
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="dashboard")

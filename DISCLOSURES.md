@@ -32,3 +32,12 @@ event guidelines. All code is reviewed and can be explained by the team.
 | httpx | HTTP client for service calls and health probes |
 | psutil | Real process memory and CPU readings |
 | pytest | Test runner |
+
+## Added in stages 3-7
+
+| Name | Purpose |
+|---|---|
+| React, Vite, Tailwind CSS | Dashboard (teammate-built, in `frontend/`) |
+| SQLite (Python standard library) | Incident history |
+| Anthropic Claude API (optional, via HTTPS) | LLM root cause analysis when `ANTHROPIC_API_KEY` is set |
+| Render (optional) | Cloud hosting target described in `docs/DEPLOYMENT.md` |

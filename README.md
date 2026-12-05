@@ -28,27 +28,49 @@ Detect -> Investigate -> Diagnose -> Plan -> Approve -> Recover -> Verify -> Lea
 - Every action is written to an audit log and has a defined rollback.
 - Operational data is redacted before it is sent to any AI model.
 
-## Repository layout
+## Quick start
 
-```text
-ai_engine/    anomaly detection and failure prediction
-frontend/     React and Tailwind operations dashboard
-monitoring/   telemetry helpers, Prometheus and alert rules
-sentora/      demo services and process runtime backend
-docs/         architecture and design notes
+Requirements: Python 3.12+, Node 20+ (only to rebuild the dashboard).
+
+```bash
+pip install -r requirements-dev.txt
+python -m sentora                 # API + monitored demo services on http://127.0.0.1:8000
 ```
 
-The frontend provides seven pages for overview, monitoring, predictions,
-incidents, AI analysis, recovery and reports. Sample values are clearly marked
-until the backend API is connected. See [frontend/README.md](frontend/README.md)
-for local setup and API configuration.
+Open http://127.0.0.1:8000 for the dashboard (build it once with
+`cd frontend && npm install && VITE_USE_SAMPLE_DATA=false VITE_API_BASE_URL= npm run build`).
+The system spends ~20 seconds learning what "normal" looks like, then it is armed.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the system design and
-[DISCLOSURES.md](DISCLOSURES.md) for third-party tools and libraries.
+Run a failure end to end from the command line:
+
+```bash
+python scripts/run_scenario.py bad_deploy api   # also: crash, memory_leak, latency, cpu_spike
+python scripts/evaluate_ai.py                   # score the AI reasoner on labelled incidents
+python -m pytest                                # unit tests
+```
+
+Set `ANTHROPIC_API_KEY` to use Claude for root cause analysis. Without it a
+deterministic rule-based reasoner is used, so the demo always works.
+
+See [docs/DEMO.md](docs/DEMO.md) for the walkthrough, [docs/AI.md](docs/AI.md) for
+the AI design and evaluation, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the cloud setup.
+
+## Repository layout
+
+```
+sentora/        API, engine, detection, root cause analysis, remediation, demo services
+ai_engine/      anomaly detection and failure prediction models
+monitoring/     telemetry helpers, Prometheus and alert rules
+frontend/       React dashboard
+scripts/        scenario runner and AI evaluation
+tests/          unit tests
+docs/           architecture, AI, demo and deployment notes
+```
 
 ## Status
 
-Work in progress for the hackathon.
+Hackathon prototype. Third-party tools and libraries are listed in
+[DISCLOSURES.md](DISCLOSURES.md).
 
 ## License
 

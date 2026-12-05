@@ -1,0 +1,14 @@
+# One-click cloud deployment (Render). Build uses the Dockerfile.
+services:
+  - type: web
+    name: sentora
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SENTORA_API_TOKEN      # protects approve/reject and failure-injection endpoints
+        generateValue: true
+      - key: ANTHROPIC_API_KEY      # optional: enables Claude for root cause analysis
+        sync: false
+      - key: SENTORA_REGION
+        value: render-demo

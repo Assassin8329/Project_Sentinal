@@ -1,0 +1,7 @@
+.git
+.runtime
+**/node_modules
+frontend/dist
+**/__pycache__
+tests
+docs
