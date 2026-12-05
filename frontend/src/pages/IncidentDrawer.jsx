@@ -44,7 +44,7 @@ export default function IncidentDrawer({ incident, onClose, operator, onDecide, 
             </div></li>)}</ul>}
         </Panel>
         <Panel title="Timeline" subtitle="Everything recorded for audit, newest first"><div className="timeline">{incident.timeline.map((e, i) => <div className="timeline-event" key={`${e.time}-${i}`}>
-          <span className="timeline-dot" /><time>{e.time}</time><div><strong>{e.text}</strong>{e.detail && <p>{e.detail}</p>}</div></div>)}</div></Panel>
+          <span className="timeline-dot" /><time>{e.time}</time><div><strong>{e.text}</strong>{e.actor && <span className="actor-tag">{e.actor}</span>}{e.detail && <p>{e.detail}</p>}</div></div>)}</div></Panel>
       </div>}
     </aside>
   </div>

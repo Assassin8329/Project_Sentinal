@@ -8,6 +8,39 @@ from sentora.topology import SERVICES, dependents_of
 
 USER_FACING = {"gateway"}
 
+ROLES = {
+    "Monitor": "Watches telemetry and flags statistical anomalies",
+    "Investigator": "Collects logs, metrics and the dependency graph as evidence",
+    "Diagnostician": "Ranks root causes with evidence (the only role that uses the LLM)",
+    "Remediation planner": "Chooses allow-listed actions and assigns risk",
+    "Human approver": "Approves or rejects medium and high-risk actions",
+    "Executor": "Runs the approved action against the demo environment",
+    "Verifier": "Confirms recovery with live health checks or switches strategy",
+    "Orchestrator": "Escalates to a human when automation is exhausted",
+}
+
+
+def actor_of(text: str) -> str:
+    """Which operations role an incident event belongs to."""
+    t = text.lower()
+    if t.startswith(("anomaly detected", "also affected")) or " also affected" in t:
+        return "Monitor"
+    if t.startswith("investigation"):
+        return "Investigator"
+    if t.startswith("root cause"):
+        return "Diagnostician"
+    if t.startswith("proposed") or t.startswith("proposal"):
+        return "Remediation planner"
+    if " approved:" in t or " rejected:" in t or t.startswith("rejected by human"):
+        return "Human approver"
+    if t.startswith(("executed", "undid", "action blocked", "execution failed")):
+        return "Executor"
+    if t.startswith(("recovery verified", "recovery did not", "previous strategy failed")):
+        return "Verifier"
+    if t.startswith("escalated"):
+        return "Orchestrator"
+    return "System"
+
 
 def priority_of(incident: dict) -> dict:
     """Rank an incident by severity, blast radius and whether users are affected."""
@@ -58,7 +91,7 @@ def incident_report(incident: dict, events: list[dict], actions: list[dict]) -> 
     else:
         lines.append("No recovery action was proposed.")
     lines += ["", "## Timeline (oldest first)"]
-    lines += [f"- `{_ts(e['ts'])}` **{e['text']}**" + (f": {e['detail']}" if e["detail"] else "") for e in reversed(events)]
+    lines += [f"- `{_ts(e['ts'])}` *[{actor_of(e['text'])}]* **{e['text']}**" + (f": {e['detail']}" if e["detail"] else "") for e in reversed(events)]
     outcome = {"Resolved": "Recovery was verified by consecutive healthy checks.",
                "Escalated": "Automated recovery did not succeed; the incident was escalated to a human."}.get(
         incident["status"], "The incident is still in progress.")

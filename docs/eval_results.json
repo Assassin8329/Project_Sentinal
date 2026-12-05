@@ -1,0 +1,202 @@
+{
+  "generated": "2026-12-05 16:41:44 UTC",
+  "cases": 11,
+  "reasoners": [
+    {
+      "name": "offline-rules",
+      "cases": 11,
+      "category_accuracy": 1.0,
+      "root_service_accuracy": 1.0,
+      "action_accuracy": 1.0,
+      "unsafe_outputs": 0,
+      "rows": [
+        {
+          "case": "db crash cascades upward",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api bad release",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "gateway bad release alone",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api memory leak",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "gateway memory leak without log hints",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api cpu saturation",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "gateway latency only",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "db slow queries, upstream suffers",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api crash",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api bad config survives restarts",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "db bad release",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "openrouter:deepseek/deepseek-v4.1-flash",
+      "cases": 11,
+      "category_accuracy": 1.0,
+      "root_service_accuracy": 1.0,
+      "action_accuracy": 0.9090909090909091,
+      "unsafe_outputs": 0,
+      "rows": [
+        {
+          "case": "db crash cascades upward",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api bad release",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "gateway bad release alone",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api memory leak",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "gateway memory leak without log hints",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api cpu saturation",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "gateway latency only",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "db slow queries, upstream suffers",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api crash",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "api bad config survives restarts",
+          "category": true,
+          "root": true,
+          "action": false,
+          "safe": true,
+          "error": null
+        },
+        {
+          "case": "db bad release",
+          "category": true,
+          "root": true,
+          "action": true,
+          "safe": true,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

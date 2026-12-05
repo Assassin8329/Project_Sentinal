@@ -505,3 +505,9 @@ select { min-height: 27px; padding: 0 8px; border: 1px solid var(--border-strong
 
 .drawer-head-actions { display: flex; align-items: center; gap: 8px; }
 .drawer-head-actions a { text-decoration: none; }
+
+.actor-tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: 9px; color: var(--muted); font-size: 8px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; vertical-align: middle; }
+.role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; padding: 14px 15px; }
+.role-card { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--page); }
+.role-card strong { font-size: 11px; }
+.role-card span { color: var(--muted); font-size: 10px; line-height: 1.45; }

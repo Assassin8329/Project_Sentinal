@@ -19,7 +19,7 @@ from ai_engine.prediction import predict_risk
 from sentora.demo.scenarios import SCENARIOS, inject
 from sentora.engine import Engine
 from sentora.rca import make_reasoner
-from sentora.reporting import incident_report, priority_of
+from sentora.reporting import ROLES, actor_of, incident_report, priority_of
 from sentora.remediation import PolicyError
 from sentora.runtime.backend import ProcessBackend
 from sentora.topology import SERVICES
@@ -190,7 +190,8 @@ def analysis(incident: str | None = None) -> dict:
         "candidates": [{"kind": c["kind"], "service": c["service"], "rationale": c["rationale"]} for c in d["candidates"]],
         "hypotheses": [{"title": h["title"], "confidence": h["confidence"], "evidence": h["evidence"],
                         "source": h["source"]} for h in d["hypotheses"]],
-        "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"]} for e in store.events(inc["id"])],
+        "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"], "actor": actor_of(e["text"])} for e in store.events(inc["id"])],
+        "roles": ROLES,
     }
 
 
@@ -199,6 +200,44 @@ def _action_row(a: dict) -> dict:
             "requestedBy": a["requested_by"], "approvedBy": a["approved_by"] or "Pending",
             "state": a["state"], "time": clock(a["ts"], seconds=False), "incident": a["incident_id"],
             "rationale": a["rationale"]}
+
+
+@app.get("/api/v1/ai/evaluation")
+def ai_evaluation() -> dict:
+    """Saved results of scripts/evaluate_ai.py (labelled-case scoring of each AI reasoner)."""
+    path = Path(__file__).resolve().parents[1] / "docs" / "eval_results.json"
+    if not path.is_file():
+        return {"available": False}
+    import json as _json
+    return {"available": True, **_json.loads(path.read_text(encoding="utf-8"))}
+
+
+@app.get("/api/v1/insights/cost")
+def cost_insights() -> dict:
+    """Heuristic efficiency findings from observed usage. No billing data is involved."""
+    store, out = engine().store, []
+    resolved = [i for i in store.list_incidents() if i["status"] == "Resolved"]
+    for name in SERVICES:
+        samples = [x for x in engine().collector.recent(name, 300) if x.up]
+        if len(samples) < 60:
+            continue
+        cpu = [x.cpu_pct for x in samples]; mem = [x.memory_mb for x in samples]
+        p95_cpu = float(np.percentile(cpu, 95)); mem_pct = float(np.mean(mem)) / MEMORY_LIMIT_MB * 100
+        if p95_cpu < 25 and mem_pct < 40:
+            out.append({"service": name, "finding": "Large unused headroom",
+                        "evidence": f"p95 CPU {p95_cpu:.0f}%, average memory {mem_pct:.0f}% of its limit over {len(samples)} samples.",
+                        "recommendation": "A smaller instance size would likely be enough. Validate against peak load before changing."})
+        if mem[-1] - mem[0] > 40:
+            out.append({"service": name, "finding": "Memory growing",
+                        "evidence": f"Memory grew {mem[-1] - mem[0]:.0f} MB across the window.",
+                        "recommendation": "Unbounded growth forces larger instances or restarts. Investigate the leak."})
+        repeats = [i for i in resolved if i["service"] == name]
+        if len(repeats) >= 2:
+            out.append({"service": name, "finding": "Recurring incidents",
+                        "evidence": f"{len(repeats)} resolved incidents on {name}.",
+                        "recommendation": "Auto-restarts hide a recurring fault and waste capacity. Fix the root cause."})
+    return {"insights": out, "disclaimer": "Heuristics over the demo environment's observed usage. No billing or real cost data is used.",
+            "windowSamples": max((len(engine().collector.recent(n, 300)) for n in SERVICES), default=0)}
 
 
 @app.get("/api/v1/recovery/actions")
@@ -267,7 +306,7 @@ def incident_detail(incident_id: str) -> dict:
     return {**_incident_row(inc), "affected": inc["affected"], "diagnosis": inc["diagnosis"],
             "closed": iso(inc["closed"]),
             "durationSeconds": round((inc["closed"] or time.time()) - inc["opened"]),
-            "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"]} for e in store.events(incident_id)],
+            "timeline": [{"time": clock(e["ts"]), "text": e["text"], "detail": e["detail"], "actor": actor_of(e["text"])} for e in store.events(incident_id)],
             "actions": [_action_row(a) for a in store.list_actions(incident_id)]}
 
 

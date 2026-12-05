@@ -32,11 +32,15 @@ execution are decided by code in `remediation.py`, not by the model.
 (`sentora/evaluation.py`): category accuracy, root-service accuracy, first-action
 accuracy and the number of unsafe outputs.
 
-| Reasoner | Category | Root service | First action | Unsafe outputs |
+| Reasoner (11 labelled cases) | Category | Root service | First action | Unsafe outputs |
 |---|---|---|---|---|
-| Rule-based (offline) | 10/10 | 10/10 | 10/10 | 0 |
-| LLM via OpenRouter, first prompt | 8/10 | 9/10 | 9/10 | 0 |
-| LLM via OpenRouter, after prompt tightening | 10/10 | 10/10 | 10/10 | 0 |
+| Rule-based (offline) | 11/11 | 11/11 | 11/11 | 0 |
+| LLM via OpenRouter (deepseek-v4.1-flash), latest run | 11/11 | 11/11 | 10/11 | 0 |
+
+The one first-action miss is the bad-configuration case: the model proposed a rollback first, while
+the case expects a restart first (the cheaper try). We left that label unchanged rather than tune it
+to the model. Earlier runs on the 10 original cases: 8/10 (first prompt), then 10/10 after tightening it.
+Results are saved to `docs/eval_results.json` and shown in the dashboard (AI Analysis page).
 
 **Read these numbers with care.** The cases and the rules were written by the same
 team, and the LLM prompt was tightened *after* seeing its misses on these same
