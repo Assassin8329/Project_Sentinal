@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 
 const W = 640
-const H = 190
-const PAD = { top: 10, right: 12, bottom: 22, left: 44 }
+const H = 210
+const PAD = { top: 14, right: 16, bottom: 24, left: 44 }
 
 function niceMax(value) {
   if (value <= 0) return 1
@@ -19,6 +19,7 @@ const clock = (t) => new Date(t).toLocaleTimeString([], { hour12: false })
  */
 export function LineChart({ title, unit = '', series, bands = [], threshold, formatValue = (v) => Math.round(v * 10) / 10 }) {
   const [hover, setHover] = useState(null)
+  const uid = useId().replace(/:/g, '')
   const ref = useRef(null)
   const all = series.flatMap((s) => s.points)
   const view = useMemo(() => {
@@ -62,13 +63,26 @@ export function LineChart({ title, unit = '', series, bands = [], threshold, for
           <text className="chart-axis" x={PAD.left - 6} y={y(tick) + 3} textAnchor="end">{formatValue(tick)}</text>
         </g>)}
         {threshold != null && <line className="chart-threshold" x1={PAD.left} x2={W - PAD.right} y1={y(threshold)} y2={y(threshold)} />}
+        <text className="chart-axis" x={(PAD.left + W - PAD.right) / 2} y={H - 6} textAnchor="middle">{clock((view.t0 + view.t1) / 2)}</text>
         <text className="chart-axis" x={PAD.left} y={H - 6}>{clock(view.t0)}</text>
         <text className="chart-axis" x={W - PAD.right} y={H - 6} textAnchor="end">{clock(view.t1)}</text>
-        {series.map((s) => <polyline key={s.key} fill="none" stroke={s.color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"
-          points={s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} />)}
+        <defs>{series.map((s) => <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor={s.color} stopOpacity="0.28" /><stop offset="100%" stopColor={s.color} stopOpacity="0" /></linearGradient>)}</defs>
+        {series.map((s) => {
+          if (!s.points.length) return null
+          const line = s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
+          const first = s.points[0], last = s.points[s.points.length - 1]
+          return <g key={s.key}>
+            {series.length === 1 && <polygon fill={`url(#${uid}-${s.key})`} points={`${x(first.t).toFixed(1)},${y(0)} ${line} ${x(last.t).toFixed(1)},${y(0)}`} />}
+            <polyline fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={line} />
+            <circle className="chart-pulse" cx={x(last.t)} cy={y(last.v)} r="3.5" fill={s.color} stroke="var(--surface)" strokeWidth="2" />
+          </g>
+        })}
+        {threshold != null && <text className="chart-threshold-label" x={W - PAD.right - 2} y={y(threshold) - 4} textAnchor="end">alert {formatValue(threshold)}{unit}</text>}
         {hover != null && <line className="chart-cursor" x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={H - PAD.bottom} />}
+        {hover != null && readout.map((r) => r.value != null && <circle key={r.label} cx={x(hover)} cy={y(r.value)} r="4" fill={r.color} stroke="var(--surface)" strokeWidth="2" />)}
       </svg>
-      {hover != null && <div className="chart-tip" role="status"><strong>{clock(hover)}</strong>
+      {hover != null && <div className={`chart-tip${hover != null && x(hover) > W / 2 ? " chart-tip-left" : ""}`} role="status"><strong>{clock(hover)}</strong>
         {readout.map((r) => <span key={r.label}><i style={{ background: r.color }} />{r.label}: {r.value == null ? '–' : `${formatValue(r.value)}${unit}`}</span>)}</div>}
     </div>
     <figcaption className="chart-legend">{series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}

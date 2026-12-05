@@ -13,9 +13,16 @@ export function Panel({ title, subtitle, action, children, className = '' }) {
 }
 
 export function Sparkline({ values, tone = 'blue', label }) {
-  const width = 160; const height = 42; const max = Math.max(...values); const min = Math.min(...values); const span = max - min || 1
-  const points = values.map((value, index) => `${(index / (values.length - 1)) * width},${height - 5 - ((value - min) / span) * (height - 10)}`).join(' ')
-  return <svg className={`sparkline spark-${tone}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  const width = 112, height = 34, pad = 3
+  const nums = (values && values.length ? values : [0, 0]).map(Number)
+  const lo = Math.min(...nums), hi = Math.max(...nums), span = hi - lo || 1
+  const pts = nums.map((v, i) => [pad + (i / Math.max(1, nums.length - 1)) * (width - 2 * pad), height - pad - ((v - lo) / span) * (height - 2 * pad)])
+  const line = pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ')
+  const last = pts[pts.length - 1]
+  return <svg className={`sparkline spark-${tone}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+    <polygon points={`${pts[0][0]},${height} ${line} ${last[0]},${height}`} fill="currentColor" opacity="0.12" />
+    <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx={last[0]} cy={last[1]} r="2.6" fill="currentColor" stroke="var(--surface)" strokeWidth="1.5" /></svg>
 }
 
 export function MetricCard({ metric }) {

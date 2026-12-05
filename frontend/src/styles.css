@@ -511,3 +511,14 @@ select { min-height: 27px; padding: 0 8px; border: 1px solid var(--border-strong
 .role-card { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--page); }
 .role-card strong { font-size: 11px; }
 .role-card span { color: var(--muted); font-size: 10px; line-height: 1.45; }
+
+/* chart polish */
+.chart-threshold-label { fill: var(--amber); font-size: 9px; font-weight: 600; }
+.chart-tip-left { right: auto; left: 54px; }
+.chart-pulse { animation: pulse-dot 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse-dot { 0% { opacity: 1; } 50% { opacity: .55; } 100% { opacity: 1; } }
+.chart svg { overflow: visible; }
+.chart-grid { stroke-dasharray: 2 4; }
+.panel .chart-wrap:hover .chart-cursor { stroke: var(--blue); }
+@media (prefers-reduced-motion: reduce) { .chart-pulse { animation: none; } }
+.chart-grid-2 .panel:last-child:nth-child(odd) { grid-column: 1 / -1; }
