@@ -212,3 +212,31 @@ def test_knowledge_base_promotes_previously_successful_fix():
 def test_offline_reasoner_on_labelled_cases():
     res = score(OfflineReasoner())
     assert res["category_accuracy"] == 1 and res["unsafe_outputs"] == 0
+
+
+def test_reasoner_selection(monkeypatch):
+    from sentora import rca
+    monkeypatch.setattr(rca, "load_env", lambda: None)
+    for k in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    assert rca.make_reasoner().name == "offline-rules"
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    assert rca.make_reasoner().name.startswith("openrouter:")
+
+
+def test_openrouter_response_is_validated(monkeypatch):
+    import json as _json
+    from sentora import rca
+
+    class Resp:
+        def __init__(self, content): self.content = content
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": self.content}}]}
+
+    bad = _json.dumps({**good_model_output(), "candidates": [{"kind": "wipe_disk", "service": "db"}]})
+    monkeypatch.setattr(rca.httpx, "post", lambda *a, **k: Resp("Here you go: " + bad))
+    d = rca.diagnose(CASES[0].evidence, [], rca.OpenRouterReasoner("k"))
+    assert d.reasoner == "offline-rules" and d.candidates[0].kind == "restart"  # unsafe output rejected -> fallback
+    good = _json.dumps(good_model_output())
+    monkeypatch.setattr(rca.httpx, "post", lambda *a, **k: Resp(good))
+    assert rca.diagnose(CASES[0].evidence, [], rca.OpenRouterReasoner("k")).reasoner.startswith("openrouter:")

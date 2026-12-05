@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from ai_engine.prediction import predict_risk
 from sentora.demo.scenarios import SCENARIOS, inject
 from sentora.engine import Engine
+from sentora.rca import make_reasoner
 from sentora.remediation import PolicyError
 from sentora.runtime.backend import ProcessBackend
 from sentora.topology import SERVICES
@@ -81,8 +82,7 @@ def service_states() -> dict[str, str]:
 @app.get("/api/v1/health")
 def health() -> dict:
     return {"status": "ok", "learning": engine().learning, "paused": engine().remediator.paused,
-            "ai_reasoner": (engine().reasoner.name if engine().reasoner else
-                            ("claude" if os.environ.get("ANTHROPIC_API_KEY") else "offline-rules"))}
+            "ai_reasoner": (engine().reasoner or make_reasoner()).name}
 
 
 @app.get("/api/v1/services")

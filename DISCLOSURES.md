@@ -39,5 +39,6 @@ event guidelines. All code is reviewed and can be explained by the team.
 |---|---|
 | React, Vite, Tailwind CSS | Dashboard (teammate-built, in `frontend/`) |
 | SQLite (Python standard library) | Incident history |
-| Anthropic Claude API (optional, via HTTPS) | LLM root cause analysis when `ANTHROPIC_API_KEY` is set |
+| OpenRouter API (optional) | LLM root cause analysis when `OPENROUTER_API_KEY` is set; model chosen by `SENTORA_LLM_MODEL` |
+| Anthropic API (optional) | Alternative LLM provider when `ANTHROPIC_API_KEY` is set |
 | Render (optional) | Cloud hosting target described in `docs/DEPLOYMENT.md` |

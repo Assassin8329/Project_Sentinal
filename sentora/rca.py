@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 import httpx
 
 from sentora.collector import Collector
+from sentora.config import load_env
 from sentora.detection import Anomaly
 from sentora.runtime.backend import Backend
 from sentora.topology import SERVICES, dependencies_of, dependents_of
@@ -237,9 +238,37 @@ def parse_diagnosis(data: dict, ev: dict, reasoner: str) -> Diagnosis:
                      max(0.0, min(1.0, float(data["confidence"]))), hyps, candidates, reasoner)
 
 
+class OpenRouterReasoner:
+    """Any model on OpenRouter (OpenAI-compatible API). Output is validated the same way."""
+
+    def __init__(self, api_key: str, model: str | None = None) -> None:
+        self.api_key = api_key
+        self.model = model or os.environ.get("SENTORA_LLM_MODEL", "openrouter/auto")
+        self.name = f"openrouter:{self.model}"
+
+    def diagnose(self, ev: dict, history: list[dict] | None = None) -> Diagnosis:
+        payload = {"evidence": ev, "previous_successful_fixes": history or []}
+        resp = httpx.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            json={"model": self.model, "max_tokens": 1200, "temperature": 0,
+                  "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                               {"role": "user", "content": json.dumps(payload)}]},
+            timeout=45,
+        )
+        resp.raise_for_status()
+        text = resp.json()["choices"][0]["message"]["content"]
+        data = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        return parse_diagnosis(data, ev, self.name)
+
+
 def make_reasoner():
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    return LLMReasoner(key) if key else OfflineReasoner()
+    load_env()
+    if os.environ.get("OPENROUTER_API_KEY"):
+        return OpenRouterReasoner(os.environ["OPENROUTER_API_KEY"])
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return LLMReasoner(os.environ["ANTHROPIC_API_KEY"])
+    return OfflineReasoner()
 
 
 def diagnose(ev: dict, history: list[dict], reasoner=None) -> Diagnosis:
