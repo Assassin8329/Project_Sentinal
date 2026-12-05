@@ -14,8 +14,10 @@ the local disk is wiped on redeploy.
    of the repo under your own account).
 2. New > Blueprint, select the repo. `render.yaml` configures the service (Docker, health check,
    a generated `SENTORA_API_TOKEN`, and a smaller memory-leak demo for the 512 MB limit).
-3. In the service's Environment tab add `OPENROUTER_API_KEY` (optional; without it the rule-based
-   reasoner is used) and optionally `SENTORA_LLM_MODEL`.
+3. `OPENROUTER_API_KEY` is optional. Leave it empty (or any placeholder; values not starting with
+   `sk-or-` are ignored) and the rule-based reasoner is used. To enable the LLM for a demo, add the
+   key in the service's Environment tab shortly before presenting (Render restarts the service).
+   Never commit it. Optionally set `SENTORA_LLM_MODEL`.
 4. Open the service URL. The dashboard asks for `SENTORA_API_TOKEN` (shown in the Environment tab)
    the first time you use a control. After a wake-up it spends ~20 s learning its baseline.
 

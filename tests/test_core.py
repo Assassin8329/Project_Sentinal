@@ -220,7 +220,9 @@ def test_reasoner_selection(monkeypatch):
     for k in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert rca.make_reasoner().name == "offline-rules"
-    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "none")  # placeholder is ignored
+    assert rca.make_reasoner().name == "offline-rules"
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-example")
     assert rca.make_reasoner().name.startswith("openrouter:")
 
 

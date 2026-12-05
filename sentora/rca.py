@@ -339,8 +339,9 @@ def make_reasoner():
     if os.environ.get("SENTORA_REASONER", "").lower() in {"offline", "rules"}:
         return OfflineReasoner()  # deterministic demos and offline use
     chain = []
-    if os.environ.get("OPENROUTER_API_KEY"):
-        chain.append(OpenRouterReasoner(os.environ["OPENROUTER_API_KEY"]))
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if key.startswith("sk-or-"):  # ignore blanks and placeholders such as "none"
+        chain.append(OpenRouterReasoner(key))
     if os.environ.get("ANTHROPIC_API_KEY"):
         chain.append(LLMReasoner(os.environ["ANTHROPIC_API_KEY"]))
     try:
